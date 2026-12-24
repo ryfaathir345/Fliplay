@@ -9,7 +9,7 @@ if (api?.protocol !== 'https:' || api.pathname.replace(/\/$/, '') !== '/api' ||
 const source = new URL('./', import.meta.url);
 const output = new URL('dist/', source);
 await mkdir(output, { recursive: true });
-for (const asset of ['index.html', 'login.html', 'register.html', 'creator.html', 'css', 'js']) {
+for (const asset of ['index.html', 'favorites.html', 'login.html', 'register.html', 'creator.html', 'css', 'js']) {
   await cp(new URL(asset, source), new URL(asset, output), { recursive: true });
 }
 await appendFile(new URL('js/config.js', output),

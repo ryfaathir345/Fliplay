@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Favorit Saya · FlipPlay</title><link rel="stylesheet" href="css/style.css"></head>
+<body data-page="favorites"><header class="header" id="site-header"></header>
+<main class="wrap">
+<section class="favorites-heading">
+  <div><div class="eyebrow">Koleksi tersimpan</div><h1>Katalog Favorit</h1><p class="lead" id="count">Memuat daftar favorit…</p></div>
+  <a class="btn secondary small" href="index.html">← Jelajahi katalog</a>
+</section>
+<div class="filters">
+  <div class="filter-tabs" aria-label="Filter kategori favorit" id="filters">
+    <button data-type="" aria-pressed="true">Semua</button>
+    <button data-type="Anime" aria-pressed="false">Anime</button>
+    <button data-type="Manga" aria-pressed="false">Manga</button>
+    <button data-type="Drama" aria-pressed="false">Drama</button>
+  </div>
+  <form class="search" id="search-form"><input aria-label="Cari di favorit" name="search" placeholder="Cari judul favorit…"><button class="btn secondary" type="submit">Cari</button></form>
+</div>
+<div class="status" id="favorites-status" role="status"></div>
+<div class="grid" id="favorites-grid"></div>
+<div class="pager" id="pager" hidden><button class="btn secondary small" id="prev">← Sebelumnya</button><span id="page-label"></span><button class="btn secondary small" id="next">Berikutnya →</button></div>
+</main>
+<dialog id="detail"><div class="dialog-body"><div class="dialog-top"><h2>Detail media</h2><button class="btn ghost small" id="close-detail">Tutup ×</button></div><div id="detail-content" role="status"></div></div></dialog>
+<footer class="footer">© FlipPlay · Katalog Anime, Manga & Drama</footer>
+<script src="js/config.js"></script><script src="js/api.js"></script><script src="js/favorites.js"></script></body></html>

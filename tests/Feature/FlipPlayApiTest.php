@@ -51,5 +51,67 @@ class FlipPlayApiTest extends TestCase
     public function test_missing_token_is_unauthorized(): void
     {
         $this->getJson('/api/creator/media')->assertUnauthorized();
+        $this->getJson('/api/favorites')->assertUnauthorized();
+        $this->getJson('/api/favorites/ids')->assertUnauthorized();
+    }
+
+    public function test_user_can_add_list_filter_and_remove_favorites_isolated_per_user(): void
+    {
+        $anime = \App\Models\Media::create([
+            'judul' => 'Orbit Senja',
+            'tipe' => 'Anime',
+            'tahun' => 2026,
+            'genre' => 'Fiksi ilmiah',
+            'rating' => 9.0,
+        ]);
+        $drama = \App\Models\Media::create([
+            'judul' => 'Kopi Sebelum Hujan',
+            'tipe' => 'Drama',
+            'tahun' => 2026,
+            'genre' => 'Romansa',
+            'rating' => 8.9,
+        ]);
+
+        $userA = User::factory()->create(['role' => 'user', 'password' => 'UserPass123!']);
+        $userB = User::factory()->create(['role' => 'user', 'password' => 'UserPass123!']);
+        $tokenA = $this->postJson('/api/auth/login', ['email' => $userA->email, 'password' => 'UserPass123!'])->assertOk()->json('token');
+        auth('api')->unsetToken();
+        $this->app['auth']->forgetGuards();
+        $tokenB = $this->postJson('/api/auth/login', ['email' => $userB->email, 'password' => 'UserPass123!'])->assertOk()->json('token');
+        auth('api')->unsetToken();
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($tokenA)->postJson('/api/favorites/'.$anime->id)
+            ->assertCreated()
+            ->assertJsonPath('favorited', true);
+        $this->withToken($tokenA)->postJson('/api/favorites/'.$drama->id)->assertCreated();
+        $this->withToken($tokenA)->postJson('/api/favorites/'.$anime->id)->assertOk();
+
+        $this->withToken($tokenA)->getJson('/api/favorites/ids')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->withToken($tokenA)->getJson('/api/favorites?tipe=Anime&search=Orbit')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.judul', 'Orbit Senja')
+            ->assertJsonPath('data.0.favorited', true);
+
+        auth('api')->unsetToken();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokenB)->getJson('/api/favorites')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        auth('api')->unsetToken();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokenA)->deleteJson('/api/favorites/'.$anime->id)
+            ->assertOk()
+            ->assertJsonPath('favorited', false);
+
+        $this->withToken($tokenA)->getJson('/api/favorites')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.judul', 'Kopi Sebelum Hujan');
     }
 }

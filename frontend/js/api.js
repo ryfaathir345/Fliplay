@@ -75,7 +75,7 @@ function renderNavigation() {
   const signed = !!getToken() && !!profile;
   const page = document.body.dataset.page;
   const header = document.querySelector('#site-header');
-  header.innerHTML = '<div class="head-inner"><a href="index.html" class="brand"><span class="brand-icon">▶</span>flip<em>play.</em></a><nav class="nav" aria-label="Navigasi utama"><a data-link="home" href="index.html">Jelajahi</a><a data-link="studio" href="creator.html" hidden>Creator Studio</a></nav><div class="account"><span class="account-label" id="account-label" hidden></span><a class="btn ghost small" id="nav-login" href="login.html">Masuk</a><a class="btn small" id="nav-register" href="register.html">Daftar</a><button class="btn ghost small" id="nav-logout" hidden>Keluar</button></div></div>';
+  header.innerHTML = '<div class="head-inner"><a href="index.html" class="brand"><span class="brand-icon">▶</span>flip<em>play.</em></a><nav class="nav" aria-label="Navigasi utama"><a data-link="home" href="index.html">Jelajahi</a><a data-link="favorites" href="favorites.html" hidden>Favorit</a><a data-link="studio" href="creator.html" hidden>Creator Studio</a></nav><div class="account"><span class="account-label" id="account-label" hidden></span><a class="btn ghost small" id="nav-login" href="login.html">Masuk</a><a class="btn small" id="nav-register" href="register.html">Daftar</a><button class="btn ghost small" id="nav-logout" hidden>Keluar</button></div></div>';
   header.querySelector('[data-link="' + page + '"]')?.classList.add('active');
   if (!signed) return;
   header.querySelector('#nav-login').hidden = true;
@@ -83,6 +83,7 @@ function renderNavigation() {
   const label = header.querySelector('#account-label');
   label.hidden = false;
   label.textContent = profile.name + ' · ' + profile.role;
+  header.querySelector('[data-link="favorites"]').hidden = false;
   header.querySelector('[data-link="studio"]').hidden = profile.role !== 'creator';
   const logout = header.querySelector('#nav-logout');
   logout.hidden = false;
@@ -98,6 +99,13 @@ function renderNavigation() {
       }
     }
   });
+}
+async function requireAuth(message = 'Masuk untuk mengakses halaman ini.') {
+  if (!getToken()) { goLogin(message); return false; }
+  const result = await apiFetch('/auth/me', {protectedRoute:true});
+  if (!result.user) { goLogin(message); return false; }
+  setSession(getToken(), result.user);
+  return true;
 }
 async function requireCreator() {
   if (!getToken()) { goLogin('Masuk sebagai creator untuk mengakses Studio.'); return false; }

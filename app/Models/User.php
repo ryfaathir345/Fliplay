@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -12,6 +13,11 @@ class User extends Authenticatable implements \PHPOpenSourceSaver\JWTAuth\Contra
 {
     public function getJWTIdentifier(): mixed { return $this->getKey(); }
     public function getJWTCustomClaims(): array { return []; }
+
+    public function favorites(): BelongsToMany
+    {
+        return $this->belongsToMany(Media::class, 'favorites')->withTimestamps();
+    }
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;

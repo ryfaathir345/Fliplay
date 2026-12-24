@@ -56,3 +56,8 @@ test('creator guard blocks user and verifies role from live backend',async()=>{
  const c=fixture();c.run("setSession('x',{role:'creator'})");c.ctx.response=response(200,{user:{role:'creator',name:'Creator'}});
  assert.equal(await c.run('requireCreator()'),true);assert.equal(c.calls[0].options.headers.Authorization,'Bearer x');
 });
+test('auth guard redirects guest and allows authenticated user',async()=>{
+ const g=fixture();assert.equal(await g.run('requireAuth()'),false);assert.equal(g.calls.at(-1).redirect,'login.html');
+ const u=fixture();u.run("setSession('tok-u',{role:'user',name:'User'})");u.ctx.response=response(200,{user:{role:'user',name:'User'}});
+ assert.equal(await u.run('requireAuth()'),true);assert.equal(u.calls[0].options.headers.Authorization,'Bearer tok-u');
+});
