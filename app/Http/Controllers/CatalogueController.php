@@ -20,7 +20,7 @@ class CatalogueController extends Controller
     public function index(Request $request)
     {
         $query = Media::query();
-        if ($request->filled('search')) $query->where('judul', 'like', '%'.$request->query('search').'%');
+        if ($request->filled('search')) $query->whereLike('judul', '%'.$request->query('search').'%', caseSensitive: false);
         if ($request->filled('tipe')) $query->where('tipe', $request->query('tipe'));
         return $query->orderByDesc('id')->paginate(min(100, max(1, (int) $request->query('per_page', 12))))
             ->through(fn (Media $media) => $this->present($media));

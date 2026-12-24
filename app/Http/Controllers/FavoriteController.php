@@ -20,7 +20,7 @@ class FavoriteController extends Controller
     {
         $query = $request->user()->favorites();
         if ($request->filled('search')) {
-            $query->where('media.judul', 'like', '%'.$request->query('search').'%');
+            $query->whereLike('media.judul', '%'.$request->query('search').'%', caseSensitive: false);
         }
         if ($request->filled('tipe')) {
             $query->where('media.tipe', $request->query('tipe'));
