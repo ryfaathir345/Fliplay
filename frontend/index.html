@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Jelajahi · FlipPlay</title><link rel="stylesheet" href="css/style.css"></head>
+<body data-page="home"><header class="header" id="site-header"></header>
+<main class="wrap">
+<section class="hero"><div class="hero-copy"><div class="eyebrow">Ruang untuk cerita favoritmu</div><h1>Temukan cerita<br>yang layak diikuti.</h1><p>Jelajahi anime, manga, dan drama dalam satu katalog. Temukan judul baru yang sesuai dengan seleramu.</p><a class="btn light" href="#katalog">Jelajahi katalog ↓</a></div><div class="hero-feature" id="featured"></div></section>
+<section id="katalog"><div class="section-head"><div><h2>Katalog media</h2><p id="count">Temukan judul berikutnya.</p></div></div>
+<div class="filters"><div class="filter-tabs" aria-label="Filter kategori" id="filters"><button data-type="" aria-pressed="true">Semua</button><button data-type="Anime" aria-pressed="false">Anime</button><button data-type="Manga" aria-pressed="false">Manga</button><button data-type="Drama" aria-pressed="false">Drama</button></div><form class="search" id="search-form"><input aria-label="Cari judul" name="search" placeholder="Cari judul media…"><button class="btn secondary" type="submit">Cari</button></form></div>
+<div class="status" id="catalog-status" role="status"></div><div class="grid" id="catalog"></div><div class="pager" id="pager" hidden><button class="btn secondary small" id="prev">← Sebelumnya</button><span id="page-label"></span><button class="btn secondary small" id="next">Berikutnya →</button></div></section>
+</main><dialog id="detail"><div class="dialog-body"><div class="dialog-top"><h2>Detail media</h2><button class="btn ghost small" id="close-detail">Tutup ×</button></div><div id="detail-content" role="status"></div></div></dialog>
+<footer class="footer">© FlipPlay · Katalog Anime, Manga & Drama</footer><script src="js/config.js"></script><script src="js/api.js"></script><script src="js/home.js"></script></body></html>

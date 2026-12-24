@@ -1,0 +1,14 @@
+.git
+.env*
+auth.json
+vendor
+node_modules
+frontend
+tests
+database/*.sqlite
+public/storage
+bootstrap/cache/*.php
+storage/app/private/*
+storage/app/public/*
+storage/framework/*
+storage/logs/*
