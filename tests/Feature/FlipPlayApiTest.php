@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Content;
 use App\Models\User;
+use Database\Seeders\CategorySeeder;
+use Database\Seeders\CreatorSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -12,106 +16,313 @@ class FlipPlayApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_registration_is_user_and_creator_access_is_forbidden(): void
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed([
+            CreatorSeeder::class,
+            CategorySeeder::class,
+        ]);
+    }
+
+    public function test_user_can_register_and_cannot_inject_creator_role(): void
+    {
+        $response = $this->postJson('/api/auth/register', [
+            'name' => 'Budi Santoso',
+            'email' => 'budi@flipplay.test',
+            'password' => 'secret123',
+            'role' => 'creator',
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('message', 'User registered successfully')
+            ->assertJsonPath('user.email', 'budi@flipplay.test')
+            ->assertJsonPath('user.role', 'user');
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'budi@flipplay.test',
+            'role' => 'user',
+        ]);
+    }
+
+    public function test_register_validation_failure_returns_422_json(): void
+    {
+        $response = $this->postJson('/api/auth/register', [
+            'name' => '',
+            'email' => 'not-an-email',
+            'password' => '123',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['name', 'email', 'password']);
+    }
+
+    public function test_login_me_and_logout_blacklists_token(): void
     {
         $this->postJson('/api/auth/register', [
-            'name'=>'Demo', 'email'=>'new@example.test', 'password'=>'SamplePass123', 'role'=>'creator',
-        ])->assertCreated()->assertJsonPath('user.role','user');
+            'name' => 'Ani Reader',
+            'email' => 'ani@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
 
-        $token = $this->postJson('/api/auth/login', ['email'=>'new@example.test','password'=>'SamplePass123'])
-            ->assertOk()->json('token');
+        // Wrong password -> 401
+        $this->postJson('/api/auth/login', [
+            'email' => 'ani@flipplay.test',
+            'password' => 'wrongpass',
+        ])->assertStatus(401)
+            ->assertJsonPath('message', 'Invalid email or password');
 
-        $this->withToken($token)->getJson('/api/creator/media')->assertForbidden();
+        // Correct login -> 200 + token
+        $login = $this->postJson('/api/auth/login', [
+            'email' => 'ani@flipplay.test',
+            'password' => 'password123',
+        ]);
+
+        $login->assertStatus(200)
+            ->assertJsonStructure(['message', 'user', 'token']);
+
+        $token = $login->json('token');
+
+        // Simulate fresh HTTP request state (no token)
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        // /api/auth/me without token -> 401
+        $this->getJson('/api/auth/me')->assertStatus(401);
+
+        // /api/auth/me with valid token -> 200
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/auth/me')
+            ->assertStatus(200)
+            ->assertJsonPath('user.email', 'ani@flipplay.test');
+
+        // Logout invalidates token
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/auth/logout')
+            ->assertStatus(200)
+            ->assertJsonPath('message', 'Successfully logged out');
+
+        // Simulate fresh HTTP request state after logout
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        // Using logged-out token must be rejected with 401
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/auth/me')
+            ->assertStatus(401);
     }
 
-    public function test_creator_can_upload_edit_delete_and_logout(): void
+    public function test_public_routes_can_be_accessed_without_token(): void
+    {
+        $creator = User::where('role', 'creator')->firstOrFail();
+        $manhwa = Category::where('slug', 'manhwa')->firstOrFail();
+
+        $content = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $manhwa->id,
+            'title' => 'Solo Leveling',
+            'slug' => 'solo-leveling',
+            'creator_name' => 'Chugong',
+            'genre' => 'Action, Fantasy',
+            'status' => 'completed',
+            'is_published' => true,
+        ]);
+
+        $this->getJson('/api/categories')
+            ->assertStatus(200)
+            ->assertJsonCount(5, 'data');
+
+        $this->getJson('/api/contents?category=manhwa')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Solo Leveling');
+
+        $this->getJson('/api/contents/'.$content->id)
+            ->assertStatus(200)
+            ->assertJsonPath('data.slug', 'solo-leveling');
+    }
+
+    public function test_creator_studio_rejects_guest_and_regular_user_but_allows_creator_crud_with_upload(): void
     {
         Storage::fake('public');
-        $user = User::factory()->create(['role'=>'creator','password'=>'DemoPass123']);
-        $token = $this->postJson('/api/auth/login',['email'=>$user->email,'password'=>'DemoPass123'])->assertOk()->json('token');
-        $this->withToken($token)->postJson('/api/creator/media',[])->assertUnprocessable()->assertJsonValidationErrors(['judul','tipe','tahun']);
-        $image = UploadedFile::fake()->image('cover.png');
-        $response = $this->withToken($token)->withHeader('Accept','application/json')->post('/api/creator/media',[
-            'judul'=>'Demo Media','tipe'=>'Anime','tahun'=>2026,'file_path'=>$image
-        ])->assertCreated();
-        $id = $response->json('data.id');
-        Storage::disk('public')->assertExists($response->json('data.file_path'));
-        $this->getJson('/api/media/'.$id)->assertOk()->assertJsonPath('data.judul','Demo Media');
-        $this->withToken($token)->post('/api/creator/media/'.$id, ['_method' => 'PATCH', 'judul' => 'Revised Media'])
-            ->assertOk()->assertJsonPath('data.judul', 'Revised Media')->assertJsonPath('data.tipe', 'Anime');
-        $this->withToken($token)->deleteJson('/api/creator/media/'.$id)->assertOk();
-        $this->getJson('/api/media/'.$id)->assertNotFound();
-        Storage::disk('public')->assertMissing($response->json('data.file_path'));
-        $this->withToken($token)->postJson('/api/auth/logout')->assertOk();
-        // Forget cached guard instance to model a subsequent HTTP request.
-        $this->app['auth']->forgetGuards();
-        $this->withToken($token)->getJson('/api/auth/me')->assertUnauthorized();
+
+        $category = Category::where('slug', 'manga')->firstOrFail();
+
+        // 1. Guest without token -> 401
+        $this->getJson('/api/creator-studio/contents')->assertStatus(401);
+        $this->postJson('/api/creator-studio/contents', [])->assertStatus(401);
+
+        // 2. Regular user -> 403 Forbidden
+        $this->postJson('/api/auth/register', [
+            'name' => 'Regular User',
+            'email' => 'regular@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
+
+        $userToken = $this->postJson('/api/auth/login', [
+            'email' => 'regular@flipplay.test',
+            'password' => 'password123',
+        ])->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->getJson('/api/creator-studio/contents')
+            ->assertStatus(403)
+            ->assertJsonPath('message', 'Forbidden');
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/creator-studio/contents', [
+                'category_id' => $category->id,
+                'title' => 'Forbidden Manga',
+                'creator_name' => 'Anon',
+                'genre' => 'Action',
+            ])
+            ->assertStatus(403);
+
+        // 3. Creator account (from CreatorSeeder) -> Full CRUD + File Upload
+        auth('api')->forgetUser();
+        $creatorToken = $this->postJson('/api/auth/login', [
+            'email' => 'creator@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(200)->json('token');
+
+        // Reject invalid file type (PDF instead of image)
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->post('/api/creator-studio/contents', [
+                'category_id' => $category->id,
+                'title' => 'Invalid Upload Test',
+                'creator_name' => 'Author',
+                'genre' => 'Drama',
+                'thumbnail' => UploadedFile::fake()->create('malware.pdf', 100, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['thumbnail']);
+
+        // Reject oversized image (> 10240 KB)
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->post('/api/creator-studio/contents', [
+                'category_id' => $category->id,
+                'title' => 'Oversized Upload Test',
+                'creator_name' => 'Author',
+                'genre' => 'Drama',
+                'thumbnail' => UploadedFile::fake()->image('huge.jpg')->size(11000),
+            ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['thumbnail']);
+
+        // Create content with valid image upload
+        $createResponse = $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->post('/api/creator-studio/contents', [
+                'category_id' => $category->id,
+                'title' => 'Chainsaw Man',
+                'creator_name' => 'Tatsuki Fujimoto',
+                'genre' => 'Action, Dark Fantasy',
+                'synopsis' => 'Denji merges with Pochita.',
+                'release_year' => 2018,
+                'total_episodes_or_chapters' => 180,
+                'rating' => 8.75,
+                'status' => 'ongoing',
+                'thumbnail' => UploadedFile::fake()->image('chainsaw.jpg', 600, 900),
+            ], ['Accept' => 'application/json']);
+
+        $createResponse->assertStatus(201)
+            ->assertJsonPath('data.title', 'Chainsaw Man');
+
+        $contentId = $createResponse->json('data.id');
+        $firstThumbPath = $createResponse->json('data.thumbnail_path');
+        $thumbUrl = $createResponse->json('data.thumbnail_url');
+
+        $this->assertNotNull($firstThumbPath);
+        $this->assertStringContainsString('/storage/contents/', $thumbUrl);
+        Storage::disk('public')->assertExists($firstThumbPath);
+
+        // Read in Creator Studio
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->getJson('/api/creator-studio/contents/'.$contentId)
+            ->assertStatus(200)
+            ->assertJsonPath('data.title', 'Chainsaw Man');
+
+        // Update with PATCH + new thumbnail via _method spoofing
+        $updateResponse = $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->post('/api/creator-studio/contents/'.$contentId, [
+                '_method' => 'PATCH',
+                'title' => 'Chainsaw Man Part 2',
+                'thumbnail' => UploadedFile::fake()->image('chainsaw-v2.png', 600, 900),
+            ], ['Accept' => 'application/json']);
+
+        $updateResponse->assertStatus(200)
+            ->assertJsonPath('data.title', 'Chainsaw Man Part 2');
+
+        $secondThumbPath = $updateResponse->json('data.thumbnail_path');
+        Storage::disk('public')->assertMissing($firstThumbPath);
+        Storage::disk('public')->assertExists($secondThumbPath);
+
+        // Delete content also removes thumbnail
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->deleteJson('/api/creator-studio/contents/'.$contentId)
+            ->assertStatus(200);
+
+        Storage::disk('public')->assertMissing($secondThumbPath);
+        $this->assertDatabaseMissing('contents', ['id' => $contentId]);
     }
 
-    public function test_missing_token_is_unauthorized(): void
+    public function test_authenticated_user_can_manage_personal_collections(): void
     {
-        $this->getJson('/api/creator/media')->assertUnauthorized();
-        $this->getJson('/api/favorites')->assertUnauthorized();
-        $this->getJson('/api/favorites/ids')->assertUnauthorized();
+        $creator = User::where('role', 'creator')->firstOrFail();
+        $film = Category::where('slug', 'film')->firstOrFail();
+
+        $content = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $film->id,
+            'title' => 'Interstellar',
+            'slug' => 'interstellar',
+            'creator_name' => 'Christopher Nolan',
+            'genre' => 'Sci-Fi',
+            'is_published' => true,
+        ]);
+
+        // Unauthenticated -> 401
+        $this->getJson('/api/collections')->assertStatus(401);
+
+        $this->postJson('/api/auth/register', [
+            'name' => 'Movie Fan',
+            'email' => 'fan@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
+
+        $token = $this->postJson('/api/auth/login', [
+            'email' => 'fan@flipplay.test',
+            'password' => 'password123',
+        ])->json('token');
+
+        $created = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/collections', [
+                'content_id' => $content->id,
+                'status' => 'watching',
+                'progress' => 1,
+            ]);
+
+        $created->assertStatus(201)
+            ->assertJsonPath('data.status', 'watching');
+
+        $collectionId = $created->json('data.id');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->patchJson('/api/collections/'.$collectionId, [
+                'status' => 'completed',
+                'progress' => 1,
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.status', 'completed');
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->deleteJson('/api/collections/'.$collectionId)
+            ->assertStatus(200);
     }
 
-    public function test_user_can_add_list_filter_and_remove_favorites_isolated_per_user(): void
+    public function test_blade_catalog_page_renders_successfully(): void
     {
-        $anime = \App\Models\Media::create([
-            'judul' => 'Orbit Senja',
-            'tipe' => 'Anime',
-            'tahun' => 2026,
-            'genre' => 'Fiksi ilmiah',
-            'rating' => 9.0,
-        ]);
-        $drama = \App\Models\Media::create([
-            'judul' => 'Kopi Sebelum Hujan',
-            'tipe' => 'Drama',
-            'tahun' => 2026,
-            'genre' => 'Romansa',
-            'rating' => 8.9,
-        ]);
-
-        $userA = User::factory()->create(['role' => 'user', 'password' => 'UserPass123!']);
-        $userB = User::factory()->create(['role' => 'user', 'password' => 'UserPass123!']);
-        $tokenA = $this->postJson('/api/auth/login', ['email' => $userA->email, 'password' => 'UserPass123!'])->assertOk()->json('token');
-        auth('api')->unsetToken();
-        $this->app['auth']->forgetGuards();
-        $tokenB = $this->postJson('/api/auth/login', ['email' => $userB->email, 'password' => 'UserPass123!'])->assertOk()->json('token');
-        auth('api')->unsetToken();
-        $this->app['auth']->forgetGuards();
-
-        $this->withToken($tokenA)->postJson('/api/favorites/'.$anime->id)
-            ->assertCreated()
-            ->assertJsonPath('favorited', true);
-        $this->withToken($tokenA)->postJson('/api/favorites/'.$drama->id)->assertCreated();
-        $this->withToken($tokenA)->postJson('/api/favorites/'.$anime->id)->assertOk();
-
-        $this->withToken($tokenA)->getJson('/api/favorites/ids')
-            ->assertOk()
-            ->assertJsonCount(2, 'data');
-
-        $this->withToken($tokenA)->getJson('/api/favorites?tipe=Anime&search=Orbit')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.judul', 'Orbit Senja')
-            ->assertJsonPath('data.0.favorited', true);
-
-        auth('api')->unsetToken();
-        $this->app['auth']->forgetGuards();
-        $this->withToken($tokenB)->getJson('/api/favorites')
-            ->assertOk()
-            ->assertJsonCount(0, 'data');
-
-        auth('api')->unsetToken();
-        $this->app['auth']->forgetGuards();
-        $this->withToken($tokenA)->deleteJson('/api/favorites/'.$anime->id)
-            ->assertOk()
-            ->assertJsonPath('favorited', false);
-
-        $this->withToken($tokenA)->getJson('/api/favorites')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.judul', 'Kopi Sebelum Hujan');
+        $this->get('/')->assertStatus(200)->assertSee('Sorotan katalog')->assertSee('catalog-sort');
+        $this->get('/contents')->assertStatus(200)->assertSee('FlipPlay');
+        $this->get('/demo')->assertStatus(200)->assertSee('FlipPlay');
     }
 }
