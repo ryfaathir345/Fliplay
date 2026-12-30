@@ -32,11 +32,11 @@ Siapkan Git, Composer 2, PHP 8.3 dengan ekstensi `pdo_mysql`, `fileinfo` dan `gd
    DB_DATABASE=flipplay
    ```
 
-3. Buat kunci lokal, isi skema dengan data demo, dan mulai server. Untuk proyek yang sudah pernah dijalankan, pertahankan `.env` dan kunci yang sudah ada.
+3. Pada instalasi baru, buat kunci lokal, isi skema dengan data demo, dan mulai server. Jalankan `jwt:secret --force` hanya saat `JWT_SECRET` di `.env` masih kosong. Untuk instalasi yang sudah berjalan, lanjutkan memakai `.env` dan kunci yang ada.
 
    ```powershell
    php artisan key:generate
-   php artisan jwt:secret
+   php artisan jwt:secret --force
    php artisan config:clear
    php artisan migrate --seed
    php artisan storage:link
