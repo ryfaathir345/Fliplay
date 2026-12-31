@@ -280,8 +280,19 @@ class FlipPlayApiTest extends TestCase
             'is_published' => true,
         ]);
 
+        $draftContent = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $film->id,
+            'title' => 'Unreleased Draft',
+            'slug' => 'unreleased-draft',
+            'creator_name' => 'Christopher Nolan',
+            'genre' => 'Sci-Fi',
+            'is_published' => false,
+        ]);
+
         // Unauthenticated -> 401
         $this->getJson('/api/collections')->assertStatus(401);
+        $this->postJson('/api/collections', ['content_id' => $content->id])->assertStatus(401);
 
         $this->postJson('/api/auth/register', [
             'name' => 'Movie Fan',
@@ -294,6 +305,14 @@ class FlipPlayApiTest extends TestCase
             'password' => 'password123',
         ])->json('token');
 
+        // Unpublished content cannot be added -> 422
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/collections', [
+                'content_id' => $draftContent->id,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['content_id']);
+
         $created = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/collections', [
                 'content_id' => $content->id,
@@ -305,6 +324,20 @@ class FlipPlayApiTest extends TestCase
             ->assertJsonPath('data.status', 'watching');
 
         $collectionId = $created->json('data.id');
+
+        // Duplicate content in same user's collection -> 409
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/collections', [
+                'content_id' => $content->id,
+            ])
+            ->assertStatus(409);
+
+        // List collections
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/collections')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.content.id', $content->id);
 
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->patchJson('/api/collections/'.$collectionId, [
@@ -319,9 +352,283 @@ class FlipPlayApiTest extends TestCase
             ->assertStatus(200);
     }
 
+    public function test_creator_cannot_access_or_add_to_collections(): void
+    {
+        $creator = User::where('role', 'creator')->firstOrFail();
+        $film = Category::where('slug', 'film')->firstOrFail();
+
+        $content = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $film->id,
+            'title' => 'Inception',
+            'slug' => 'inception',
+            'creator_name' => 'Christopher Nolan',
+            'genre' => 'Sci-Fi',
+            'is_published' => true,
+        ]);
+
+        // Seed one collection belonging to a regular user to test creator PATCH/DELETE rejection
+        $this->postJson('/api/auth/register', [
+            'name' => 'Reader User',
+            'email' => 'reader-owner@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
+
+        $userToken = $this->postJson('/api/auth/login', [
+            'email' => 'reader-owner@flipplay.test',
+            'password' => 'password123',
+        ])->json('token');
+
+        $collectionId = $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/collections', [
+                'content_id' => $content->id,
+                'status' => 'plan_to_consume',
+                'progress' => 0,
+            ])
+            ->assertStatus(201)
+            ->json('data.id');
+
+        // Switch to creator token
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        $creatorToken = $this->postJson('/api/auth/login', [
+            'email' => 'creator@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(200)->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->getJson('/api/collections')
+            ->assertStatus(403)
+            ->assertJsonPath('message', 'Forbidden');
+
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->postJson('/api/collections', [
+                'content_id' => $content->id,
+                'status' => 'watching',
+                'progress' => 1,
+            ])
+            ->assertStatus(403)
+            ->assertJsonPath('message', 'Forbidden');
+
+        $this->assertDatabaseMissing('collections', [
+            'user_id' => $creator->id,
+            'content_id' => $content->id,
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->patchJson('/api/collections/'.$collectionId, [
+                'status' => 'completed',
+            ])
+            ->assertStatus(403);
+
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->deleteJson('/api/collections/'.$collectionId)
+            ->assertStatus(403);
+    }
+
+    public function test_user_can_review_published_content_and_creator_can_view_and_reply(): void
+    {
+        $creator = User::where('role', 'creator')->firstOrFail();
+        $anime = Category::where('slug', 'anime')->firstOrFail();
+
+        $content = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $anime->id,
+            'title' => 'Frieren Review Target',
+            'slug' => 'frieren-review-target',
+            'creator_name' => 'Madhouse',
+            'genre' => 'Fantasy',
+            'is_published' => true,
+        ]);
+
+        $draftContent = Content::create([
+            'user_id' => $creator->id,
+            'category_id' => $anime->id,
+            'title' => 'Draft Content',
+            'slug' => 'draft-content',
+            'creator_name' => 'Madhouse',
+            'genre' => 'Fantasy',
+            'is_published' => false,
+        ]);
+
+        // Public can view reviews on published content, but 404 on draft
+        $this->getJson('/api/contents/'.$content->id.'/reviews')
+            ->assertStatus(200)
+            ->assertJsonPath('meta.total_reviews', 0);
+
+        $this->getJson('/api/contents/'.$draftContent->id.'/reviews')->assertStatus(404);
+
+        // Guest cannot submit review or view creator studio reviews
+        $this->postJson('/api/contents/'.$content->id.'/reviews', [
+            'rating' => 5,
+            'comment' => 'Bagus sekali!',
+        ])->assertStatus(401);
+
+        $this->getJson('/api/creator-studio/reviews')->assertStatus(401);
+
+        // Register & login regular user
+        $this->postJson('/api/auth/register', [
+            'name' => 'Reviewer Satu',
+            'email' => 'reviewer1@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
+
+        $userToken = $this->postJson('/api/auth/login', [
+            'email' => 'reviewer1@flipplay.test',
+            'password' => 'password123',
+        ])->json('token');
+
+        // User cannot access creator studio reviews
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->getJson('/api/creator-studio/reviews')
+            ->assertStatus(403);
+
+        // User submits review
+        $created = $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => 'Cerita sangat menyentuh dan animasi memukau.',
+            ]);
+
+        $created->assertStatus(201)
+            ->assertJsonPath('data.rating', 5)
+            ->assertJsonPath('data.user.name', 'Reviewer Satu');
+
+        $reviewId = $created->json('data.id');
+
+        // Duplicate review by same user -> 409
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 4,
+                'comment' => 'Ulasan kedua',
+            ])
+            ->assertStatus(409);
+
+        // User updates own review
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->patchJson('/api/reviews/'.$reviewId, [
+                'rating' => 4,
+                'comment' => 'Cerita sangat menyentuh, musiknya luar biasa.',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.rating', 4);
+
+        // User cannot reply via creator studio endpoint
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->patchJson('/api/creator-studio/reviews/'.$reviewId.'/reply', [
+                'creator_reply' => 'Halo',
+            ])
+            ->assertStatus(403);
+
+        // Switch to creator token
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        $creatorToken = $this->postJson('/api/auth/login', [
+            'email' => 'creator@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(200)->json('token');
+
+        // Creator cannot submit a user review -> 403
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => 'Creator trying to review',
+            ])
+            ->assertStatus(403);
+
+        // Creator sees incoming reviews in Creator Studio
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->getJson('/api/creator-studio/reviews?status=unreplied')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $reviewId);
+
+        // Creator replies to review
+        $this->withHeader('Authorization', 'Bearer '.$creatorToken)
+            ->patchJson('/api/creator-studio/reviews/'.$reviewId.'/reply', [
+                'creator_reply' => 'Terima kasih banyak atas ulasan dan apresiasinya!',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.creator_reply', 'Terima kasih banyak atas ulasan dan apresiasinya!');
+
+        // Another creator who does NOT own the content gets 403
+        $otherCreator = User::create([
+            'name' => 'Other Creator',
+            'email' => 'other-creator@flipplay.test',
+            'password' => 'password123',
+        ]);
+        $otherCreator->role = 'creator';
+        $otherCreator->save();
+
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        $otherCreatorToken = $this->postJson('/api/auth/login', [
+            'email' => 'other-creator@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(200)->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$otherCreatorToken)
+            ->patchJson('/api/creator-studio/reviews/'.$reviewId.'/reply', [
+                'creator_reply' => 'Bukan konten saya',
+            ])
+            ->assertStatus(403);
+
+        // Public endpoint now displays both review and creator reply
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        $this->getJson('/api/contents/'.$content->id.'/reviews')
+            ->assertStatus(200)
+            ->assertJsonPath('meta.total_reviews', 1)
+            ->assertJsonPath('meta.average_rating', 4)
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('data.0.creator_reply', 'Terima kasih banyak atas ulasan dan apresiasinya!');
+
+        // Limit query caps returned items while preserving total_reviews and has_more
+        $secondReviewer = User::create([
+            'name' => 'Reviewer Dua',
+            'email' => 'reviewer2@flipplay.test',
+            'password' => 'password123',
+        ]);
+        $secondReviewer->reviews()->create([
+            'content_id' => $content->id,
+            'rating' => 5,
+            'comment' => 'Ulasan kedua yang lebih baru.',
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->getJson('/api/contents/'.$content->id.'/reviews?limit=1')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total_reviews', 2)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('meta.own_review.id', $reviewId);
+
+        // Dedicated full reviews Blade page renders 200 for published content and 404 for draft
+        $this->get('/contents/'.$content->slug.'/reviews')
+            ->assertStatus(200)
+            ->assertSee('Frieren Review Target')
+            ->assertSee('Rating Ulasan');
+
+        $this->get('/contents/'.$draftContent->slug.'/reviews')
+            ->assertStatus(404);
+
+        // Original user can delete own review
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->deleteJson('/api/reviews/'.$reviewId)
+            ->assertStatus(200);
+
+        $this->assertDatabaseMissing('reviews', ['id' => $reviewId]);
+    }
+
     public function test_blade_catalog_page_renders_successfully(): void
     {
-        $this->get('/')->assertStatus(200)->assertSee('Sorotan katalog')->assertSee('catalog-sort');
+        $this->get('/')->assertStatus(200)->assertSee('Sorotan katalog')->assertSee('catalog-sort')->assertSee('detail-collection')->assertSee('detail-reviews');
+        $this->get('/collections')->assertStatus(200)->assertSee('Koleksi Saya');
+        $this->get('/creator-studio')->assertStatus(200)->assertSee('Ulasan Masuk');
         $this->get('/contents')->assertStatus(200)->assertSee('FlipPlay');
         $this->get('/demo')->assertStatus(200)->assertSee('FlipPlay');
     }

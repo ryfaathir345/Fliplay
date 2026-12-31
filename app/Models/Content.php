@@ -51,4 +51,9 @@ class Content extends Model
     {
         return $this->hasMany(Collection::class);
     }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
 }

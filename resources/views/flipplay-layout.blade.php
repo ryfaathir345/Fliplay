@@ -6,7 +6,7 @@
     <title>@yield('title') · FlipPlay</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <meta name="theme-color" content="#141414">
+    <meta name="theme-color" content="#101010">
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="{{ asset('images/flipplay-icon-orange.png') }}">
     <link rel="stylesheet" href="{{ asset('css/flipplay.css') }}">
@@ -16,13 +16,14 @@
     data-api-url="{{ config('flipplay.api_url') }}"
     data-home-url="{{ route('home', absolute: false) }}"
     data-login-url="{{ route('login', absolute: false) }}"
+    data-collections-url="{{ route('collections', absolute: false) }}"
     data-studio-url="{{ route('creator-studio', absolute: false) }}"
 >
     <a class="skip-link" href="#main-content">Lewati ke konten</a>
     <header class="navbar">
         <div class="container nav-inner">
             <a href="{{ route('home') }}" class="brand" aria-label="FlipPlay, beranda">
-                <img class="brand-mark" src="{{ asset('images/flipplay-icon-orange.png') }}" width="30" height="30" alt="">
+                <span class="brand-mark" aria-hidden="true"></span>
                 <span class="brand-text">Flip<span>Play</span></span>
             </a>
             <div class="nav-mobile-actions">
@@ -41,6 +42,7 @@
                         <li><a data-destination="anime" href="{{ route('home', ['category' => 'anime']) }}#now-showing">Anime</a></li>
                         <li><a data-destination="rating" href="{{ route('home', ['sort' => 'rating']) }}#now-showing">Rating tertinggi</a></li>
                         <li><a data-destination="catalog" href="{{ route('home') }}#now-showing">Katalog</a></li>
+                        <li data-collections-nav hidden><a data-destination="collections" href="{{ route('collections') }}" @if (request()->routeIs('collections')) aria-current="page" @endif>Koleksi Saya</a></li>
                     </ul>
                 </nav>
                 <div class="nav-actions">
@@ -56,10 +58,10 @@
                         <a class="nav-cta" href="{{ route('login') }}" data-login-link>Masuk</a>
                         <button type="button" class="account-toggle" aria-controls="nav-account-panel" aria-expanded="false" aria-label="Menu akun" data-account-toggle hidden>
                             <span class="account-avatar" data-account-initials aria-hidden="true"></span>
-                            <span class="account-chevron" aria-hidden="true"></span>
                         </button>
                         <div class="account-panel" id="nav-account-panel">
                             <p class="account-name" data-account-name hidden></p>
+                            <a href="{{ route('collections') }}" @if (request()->routeIs('collections')) aria-current="page" @endif data-collections-link hidden>Koleksi Saya</a>
                             <a href="{{ route('creator-studio') }}" @if (request()->routeIs('creator-studio')) aria-current="page" @endif data-studio-link hidden>Creator Studio</a>
                             <button type="button" data-logout hidden>Keluar</button>
                         </div>
@@ -77,7 +79,11 @@
     <footer>
         <div class="container footer-inner">
             <a class="footer-brand" href="{{ route('home') }}">FlipPlay</a>
-            <a href="{{ route('home') }}#now-showing">Katalog</a>
+            <nav class="footer-links" aria-label="Jelajahi FlipPlay">
+                <a href="{{ route('home') }}#now-showing">Katalog</a>
+                <a href="{{ route('home', ['category' => 'film']) }}#now-showing">Film</a>
+                <a href="{{ route('home', ['category' => 'anime']) }}#now-showing">Anime</a>
+            </nav>
             <span>&copy; {{ date('Y') }} FlipPlay</span>
         </div>
     </footer>

@@ -1,9 +1,29 @@
-const { apiUrl, loginUrl, homeUrl, studioUrl } = document.body.dataset;
+const { apiUrl, loginUrl, homeUrl, studioUrl, collectionsUrl } = document.body.dataset;
 const tokenKey = 'flipplay.token';
 const userKey = 'flipplay.user';
 
-export const pages = { login: loginUrl, home: homeUrl, studio: studioUrl };
+export const pages = { login: loginUrl, home: homeUrl, studio: studioUrl, collections: collectionsUrl };
 export const statusLabels = { ongoing: 'Berlangsung', completed: 'Selesai', upcoming: 'Akan datang' };
+export const collectionStatusLabels = {
+    plan_to_consume: 'Rencana',
+    reading: 'Sedang dibaca',
+    watching: 'Sedang ditonton',
+    completed: 'Selesai',
+};
+
+const dateFormatter = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+});
+
+export function formatDate(value) {
+    if (!value) {
+        return '';
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? '' : dateFormatter.format(parsed);
+}
 
 export function signIn({ token, user }) {
     localStorage.setItem(tokenKey, token);
@@ -15,11 +35,12 @@ function clearSession() {
     localStorage.removeItem(userKey);
 }
 
-export function goToLogin(notice, { returnToStudio = false } = {}) {
+export function goToLogin(notice, { returnToStudio = false, next = '' } = {}) {
     const url = new URL(pages.login, window.location.origin);
     url.searchParams.set('notice', notice);
-    if (returnToStudio) {
-        url.searchParams.set('next', 'studio');
+    const targetNext = next || (returnToStudio ? 'studio' : '');
+    if (targetNext) {
+        url.searchParams.set('next', targetNext);
     }
     window.location.replace(url);
 }
@@ -51,6 +72,7 @@ export async function apiFetch(endpoint, { method = 'GET', body, authenticated =
         401: authenticated ? 'Sesi berakhir. Silakan masuk kembali.' : 'Email atau kata sandi salah.',
         403: 'Akun ini tidak memiliki izin untuk mengakses data tersebut.',
         404: 'Data yang diminta tidak ditemukan.',
+        409: 'Data sudah tersimpan sebelumnya.',
         413: 'Ukuran unggahan melebihi batas server.',
         422: 'Periksa kembali kolom yang ditandai.',
     };
@@ -60,9 +82,12 @@ export async function apiFetch(endpoint, { method = 'GET', body, authenticated =
 
     if (authenticated && response.status === 401 && token === localStorage.getItem(tokenKey)) {
         const inStudio = window.location.pathname === pages.studio;
+        const inCollections = window.location.pathname === pages.collections;
         const hadSession = Boolean(token || localStorage.getItem(userKey));
         clearSession();
-        goToLogin(hadSession ? 'expired' : 'required', { returnToStudio: inStudio });
+        const notice = hadSession ? 'expired' : (inCollections ? 'collection-required' : 'required');
+        const next = inStudio ? 'studio' : (inCollections ? 'collections' : '');
+        goToLogin(notice, { next });
     }
 
     throw error;
@@ -129,6 +154,8 @@ export function renderCover(image, coverUrl, placeholder) {
 }
 
 const studioLink = document.querySelector('[data-studio-link]');
+const collectionsLink = document.querySelector('[data-collections-link]');
+const collectionsNav = document.querySelector('[data-collections-nav]');
 const loginLink = document.querySelector('[data-login-link]');
 const accountName = document.querySelector('[data-account-name]');
 const accountToggle = document.querySelector('[data-account-toggle]');
@@ -148,6 +175,12 @@ export async function refreshSession({ required = false } = {}) {
     }
     localStorage.setItem(userKey, JSON.stringify(user));
     studioLink.hidden = user.role !== 'creator';
+    if (collectionsLink) {
+        collectionsLink.hidden = user.role !== 'user';
+    }
+    if (collectionsNav) {
+        collectionsNav.hidden = user.role !== 'user';
+    }
     loginLink.hidden = true;
     accountName.textContent = user.name;
     accountName.hidden = false;

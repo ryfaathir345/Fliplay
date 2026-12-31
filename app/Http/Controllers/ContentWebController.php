@@ -35,4 +35,15 @@ class ContentWebController extends Controller
             'activeCategory' => $activeCategory,
         ]);
     }
+
+    public function reviews(Content $content): View
+    {
+        abort_unless($content->is_published, 404);
+
+        $content->load(['category', 'user']);
+
+        return view('contents.reviews', [
+            'content' => (new ContentResource($content))->resolve(),
+        ]);
+    }
 }

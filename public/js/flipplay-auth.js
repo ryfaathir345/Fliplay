@@ -7,10 +7,13 @@ const submit = form.querySelector('[type="submit"]');
 const passwordToggle = document.querySelector('#password-toggle');
 const registering = form.dataset.action === 'register';
 const query = new URLSearchParams(window.location.search);
-const returnToStudio = query.get('next') === 'studio';
+const nextPage = query.get('next');
 const notices = new Map([
     ['required', 'Silakan masuk untuk membuka Creator Studio.'],
     ['forbidden', 'Creator Studio hanya tersedia untuk akun kreator. Masuk dengan akun kreator untuk melanjutkan.'],
+    ['collection-required', 'Silakan masuk dengan akun pengguna untuk menambahkan atau membuka koleksi pribadi.'],
+    ['collection-forbidden', 'Koleksi hanya tersedia untuk akun pengguna, bukan kreator. Masuk dengan akun pengguna untuk melanjutkan.'],
+    ['review-required', 'Silakan masuk dengan akun pengguna untuk menulis ulasan.'],
     ['expired', 'Sesi berakhir atau token tidak valid. Silakan masuk kembali.'],
     ['registered', 'Akun berhasil dibuat. Silakan masuk.'],
     ['logged-out', 'Anda sudah keluar dari FlipPlay.'],
@@ -30,11 +33,19 @@ refreshSession().catch((error) => {
     }
 });
 
+const passwordIconShow = passwordToggle.querySelector('[data-icon-show]');
+const passwordIconHide = passwordToggle.querySelector('[data-icon-hide]');
+
 passwordToggle.addEventListener('click', () => {
     const password = form.elements.password;
     const revealed = password.type === 'password';
     password.type = revealed ? 'text' : 'password';
-    passwordToggle.textContent = revealed ? 'Sembunyikan' : 'Tampilkan';
+    passwordToggle.setAttribute('aria-pressed', String(revealed));
+    passwordToggle.setAttribute('aria-label', revealed ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    if (passwordIconShow && passwordIconHide) {
+        passwordIconShow.toggleAttribute('hidden', revealed);
+        passwordIconHide.toggleAttribute('hidden', !revealed);
+    }
 });
 
 form.addEventListener('submit', async (event) => {
@@ -54,7 +65,13 @@ form.addEventListener('submit', async (event) => {
             goToLogin('registered');
         } else {
             signIn(result);
-            window.location.replace(returnToStudio && result.user.role === 'creator' ? pages.studio : pages.home);
+            let destination = pages.home;
+            if (nextPage === 'studio' && result.user.role === 'creator') {
+                destination = pages.studio;
+            } else if (nextPage === 'collections' && result.user.role === 'user') {
+                destination = pages.collections;
+            }
+            window.location.replace(destination);
         }
         navigating = true;
     } catch (error) {

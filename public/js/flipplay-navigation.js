@@ -9,12 +9,13 @@ const searchInput = navSearch.elements.search;
 const account = document.querySelector('.nav-account');
 const accountToggle = account.querySelector('[data-account-toggle]');
 const accountPanel = document.querySelector('#nav-account-panel');
-const mobile = window.matchMedia('(max-width: 900px)');
+const mobile = window.matchMedia('(max-width: 720px)');
 
 let panel = '';
 
 function setPanel(next, restoreFocus = false) {
     const previous = panel;
+    setAccountOpen(false);
     panel = next;
     navbar.dataset.panel = next;
     menuToggle.setAttribute('aria-expanded', String(next === 'menu'));
@@ -64,7 +65,7 @@ if (document.body.classList.contains('front-page')) {
             active = category;
         } else if (!category && !query.get('search') && query.get('sort') === 'rating') {
             active = 'rating';
-        } else if (category || query.has('search') || query.has('sort') || window.location.hash === '#now-showing') {
+        } else if (category || query.has('genre') || query.has('search') || query.has('sort') || window.location.hash === '#now-showing') {
             active = 'catalog';
         }
         for (const link of links) {
@@ -85,13 +86,13 @@ document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented) {
         return;
     }
-    if (panel) {
-        event.preventDefault();
-        setPanel('', true);
-    } else if (accountIsOpen()) {
+    if (accountIsOpen()) {
         event.preventDefault();
         setAccountOpen(false);
         accountToggle.focus();
+    } else if (panel) {
+        event.preventDefault();
+        setPanel('', true);
     }
 });
 
@@ -124,7 +125,6 @@ account.addEventListener('focusout', (event) => {
 mobile.addEventListener('change', (event) => {
     const active = document.activeElement;
     setPanel('');
-    setAccountOpen(false);
     if (event.matches && menu.contains(active)) {
         menuToggle.focus();
     } else if (!event.matches && (active === menuToggle || active === searchToggle || navSearch.contains(active) || accountPanel.contains(active))) {

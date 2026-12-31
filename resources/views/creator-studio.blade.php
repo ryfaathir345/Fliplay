@@ -105,6 +105,25 @@
                     </form>
                 </section>
             </div>
+
+            <section class="panel studio-reviews" id="studio-reviews" aria-labelledby="studio-reviews-title">
+                <div class="studio-reviews-header">
+                    <div>
+                        <h2 id="studio-reviews-title">Ulasan Masuk</h2>
+                        <p class="studio-reviews-subtitle">Pantau ulasan pengguna pada konten Anda dan kirim balasan resmi.</p>
+                    </div>
+                    <div class="studio-reviews-controls">
+                        <div class="filter-pills" id="studio-review-filters" role="group" aria-label="Filter status balasan ulasan">
+                            <button type="button" class="filter-btn active" data-review-filter="" aria-pressed="true">Semua</button>
+                            <button type="button" class="filter-btn" data-review-filter="unreplied" aria-pressed="false">Belum dibalas</button>
+                            <button type="button" class="filter-btn" data-review-filter="replied" aria-pressed="false">Sudah dibalas</button>
+                        </div>
+                        <p id="studio-reviews-count" class="result-count" role="status"></p>
+                    </div>
+                </div>
+                <p id="studio-reviews-feedback" class="feedback" role="status" hidden></p>
+                <ul id="studio-reviews-list" class="studio-review-list"></ul>
+            </section>
         </div>
     </section>
 
@@ -117,6 +136,32 @@
             </div>
             <span class="publication" data-publication></span>
             <button type="button" class="btn-secondary">Edit</button>
+        </li>
+    </template>
+
+    <template id="studio-review-item">
+        <li class="studio-review-item">
+            <div class="studio-review-head">
+                <div class="studio-review-meta">
+                    <span class="collection-category" data-review-content></span>
+                    <strong data-review-author></strong>
+                    <span class="poster-rating" data-review-rating></span>
+                    <time class="review-date" data-review-date></time>
+                </div>
+                <span class="publication" data-review-status></span>
+            </div>
+            <p class="review-comment" data-review-comment></p>
+            <form class="studio-review-reply-form" novalidate>
+                <div class="field">
+                    <label data-reply-label>Balasan Kreator</label>
+                    <textarea name="creator_reply" rows="2" minlength="2" maxlength="1000" required placeholder="Tulis balasan Anda untuk ulasan ini…"></textarea>
+                </div>
+                <div class="studio-review-reply-actions">
+                    <button type="submit" class="btn-secondary" data-reply-submit>Kirim balasan</button>
+                    <time class="review-date" data-replied-at hidden></time>
+                </div>
+                <p class="feedback studio-review-item-feedback" role="status" data-reply-feedback hidden></p>
+            </form>
         </li>
     </template>
 @endsection
