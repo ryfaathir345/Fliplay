@@ -230,14 +230,14 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `batch` int NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
 -- Dumping data for table `migrations`
 --
 
-INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2026_12_09_141208_add_role_to_users_table',1),(5,'2026_12_09_141209_create_categories_table',1),(6,'2026_12_09_141210_create_contents_table',1),(7,'2026_12_09_141211_add_thumbnail_path_to_contents_table',1),(8,'2026_12_09_141212_create_collections_table',1);
+INSERT INTO `migrations` VALUES (1,'0001_01_01_000000_create_users_table',1),(2,'0001_01_01_000001_create_cache_table',1),(3,'0001_01_01_000002_create_jobs_table',1),(4,'2026_12_09_141208_add_role_to_users_table',1),(5,'2026_12_09_141209_create_categories_table',1),(6,'2026_12_09_141210_create_contents_table',1),(7,'2026_12_09_141211_add_thumbnail_path_to_contents_table',1),(8,'2026_12_09_141212_create_collections_table',1),(9,'2026_12_31_020223_create_reviews_table',1);
 
 --
 -- Table structure for table `password_reset_tokens`
@@ -255,6 +255,35 @@ CREATE TABLE `password_reset_tokens` (
 
 --
 -- Dumping data for table `password_reset_tokens`
+--
+
+
+--
+-- Table structure for table `reviews`
+--
+
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!50503 SET character_set_client = utf8mb4 */;
+CREATE TABLE `reviews` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint unsigned NOT NULL,
+  `content_id` bigint unsigned NOT NULL,
+  `rating` tinyint unsigned NOT NULL,
+  `comment` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `creator_reply` text COLLATE utf8mb4_unicode_ci,
+  `replied_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `reviews_user_id_content_id_unique` (`user_id`,`content_id`),
+  KEY `reviews_content_id_foreign` (`content_id`),
+  CONSTRAINT `reviews_content_id_foreign` FOREIGN KEY (`content_id`) REFERENCES `contents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `reviews_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+
+--
+-- Dumping data for table `reviews`
 --
 
 
