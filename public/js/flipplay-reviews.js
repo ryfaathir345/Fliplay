@@ -23,6 +23,7 @@ const starButtons = [...starsGroup.querySelectorAll('.star-btn')];
 const ratingCaption = document.querySelector('#page-review-rating-caption');
 const ratingInput = document.querySelector('#page-review-rating');
 const commentInput = document.querySelector('#page-review-comment');
+const commentHint = document.querySelector('#page-review-hint');
 const submitButton = document.querySelector('#page-review-submit');
 const cancelButton = document.querySelector('#page-review-cancel');
 const formFeedback = document.querySelector('#page-review-feedback');
@@ -208,10 +209,19 @@ function renderComposer() {
     }
 }
 
+function updateCommentCounter() {
+    if (!commentHint) {
+        return;
+    }
+    const length = commentInput.value.trim().length;
+    commentHint.textContent = `${length} / 500 karakter · minimal 10 karakter`;
+}
+
 function openEditor(review) {
     isEditing = true;
     setSelectedRating(review.rating);
     commentInput.value = review.comment;
+    updateCommentCounter();
     feedback(formFeedback);
     renderAll();
     commentInput.focus();
@@ -236,10 +246,11 @@ async function deleteReview(review) {
         isEditing = false;
         setSelectedRating(5);
         commentInput.value = '';
+        updateCommentCounter();
         renderAll();
         feedback(formFeedback, 'Ulasan Anda telah dihapus. Anda dapat menulis ulasan baru kapan saja.', 'success');
     } catch (error) {
-        feedback(formFeedback, error.message, 'error');
+        feedback(formFeedback, error.fields?.comment?.[0] ?? error.message, 'error');
     } finally {
         busy = false;
         setControlsDisabled(false);
@@ -360,6 +371,8 @@ cancelButton.addEventListener('click', () => {
     renderAll();
 });
 
+commentInput.addEventListener('input', updateCommentCounter);
+
 form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy || currentUser?.role !== 'user') {
@@ -367,8 +380,13 @@ form.addEventListener('submit', async (event) => {
     }
 
     const comment = commentInput.value.trim();
-    if (comment.length < 3) {
-        feedback(formFeedback, 'Ulasan minimal 3 karakter.', 'error');
+    if (comment.length < 10) {
+        feedback(formFeedback, 'Isi ulasan minimal 10 karakter dan tidak boleh hanya berisi spasi.', 'error');
+        commentInput.focus();
+        return;
+    }
+    if (comment.length > 500) {
+        feedback(formFeedback, 'Isi ulasan maksimal 500 karakter.', 'error');
         commentInput.focus();
         return;
     }
@@ -403,7 +421,7 @@ form.addEventListener('submit', async (event) => {
             'success',
         );
     } catch (error) {
-        feedback(formFeedback, error.message, 'error');
+        feedback(formFeedback, error.fields?.comment?.[0] ?? error.message, 'error');
     } finally {
         busy = false;
         setControlsDisabled(false);

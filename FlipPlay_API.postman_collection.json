@@ -568,6 +568,50 @@
           }
         },
         {
+          "name": "FAIL - Duplicate Review Same User & Media (Expect 409)",
+          "request": {
+            "description": "Aturan bisnis UAP #2 & #3: setiap pengguna hanya boleh memiliki 1 review per media; pengiriman kedua ditolak dengan HTTP 409 Conflict.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Mencoba mengirim ulasan duplikat pada media yang sama.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Update My Review (User Only)",
           "request": {
             "description": "User memperbarui rating atau isi komentar pada ulasannya sendiri.",
@@ -1346,6 +1390,141 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Review Hanya Spasi / Kosong (Expect 422)",
+          "request": {
+            "description": "Aturan bisnis UAP #3: sistem wajib menolak review kosong atau hanya berisi spasi pada backend.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"            \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error validasi comment dikembalikan', () => pm.expect(pm.response.json().errors).to.have.property('comment'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Review Kurang dari 10 Karakter (Expect 422)",
+          "request": {
+            "description": "Aturan bisnis UAP #1: isi review wajib minimal 10 karakter.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Bagus nih\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error validasi comment dikembalikan', () => pm.expect(pm.response.json().errors).to.have.property('comment'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Review Lebih dari 500 Karakter (Expect 422)",
+          "request": {
+            "description": "Aturan bisnis UAP #1: isi review wajib maksimal 500 karakter.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Ulasan ini sengaja dibuat sangat panjang untuk menguji validasi batas maksimal lima ratus karakter pada backend Laravel FlipPlay. Ulasan ini sengaja dibuat sangat panjang untuk menguji validasi batas maksimal lima ratus karakter pada backend Laravel FlipPlay. Ulasan ini sengaja dibuat sangat panjang untuk menguji validasi batas maksimal lima ratus karakter pada backend Laravel FlipPlay. Ulasan ini sengaja dibuat sangat panjang untuk menguji validasi batas maksimal lima ratus karakter pada backend Laravel FlipPlay. Tambahan teks melebihi batas 500 karakter.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Error validasi comment dikembalikan', () => pm.expect(pm.response.json().errors).to.have.property('comment'));"
                 ]
               }
             }

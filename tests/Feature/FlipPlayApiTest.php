@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Content;
+use App\Models\Review;
 use App\Models\User;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\CreatorSeeder;
@@ -484,6 +485,39 @@ class FlipPlayApiTest extends TestCase
             ->getJson('/api/creator-studio/reviews')
             ->assertStatus(403);
 
+        // Backend validation: empty, whitespace-only, < 10 chars, and > 500 chars must fail with 422
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => '',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['comment']);
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => '            ',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['comment']);
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => 'Bagus nih',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['comment']);
+
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'rating' => 5,
+                'comment' => str_repeat('a', 501),
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['comment']);
+
         // User submits review
         $created = $this->withHeader('Authorization', 'Bearer '.$userToken)
             ->postJson('/api/contents/'.$content->id.'/reviews', [
@@ -501,11 +535,18 @@ class FlipPlayApiTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$userToken)
             ->postJson('/api/contents/'.$content->id.'/reviews', [
                 'rating' => 4,
-                'comment' => 'Ulasan kedua',
+                'comment' => 'Ulasan kedua pada media yang sama.',
             ])
             ->assertStatus(409);
 
-        // User updates own review
+        // User updates own review (rejects whitespace-only update with 422)
+        $this->withHeader('Authorization', 'Bearer '.$userToken)
+            ->patchJson('/api/reviews/'.$reviewId, [
+                'comment' => '            ',
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['comment']);
+
         $this->withHeader('Authorization', 'Bearer '.$userToken)
             ->patchJson('/api/reviews/'.$reviewId, [
                 'rating' => 4,
@@ -513,6 +554,50 @@ class FlipPlayApiTest extends TestCase
             ])
             ->assertStatus(200)
             ->assertJsonPath('data.rating', 4);
+
+        // Another user cannot update or delete someone else's review -> 403
+        $this->postJson('/api/auth/register', [
+            'name' => 'Reviewer Lain',
+            'email' => 'other-reviewer@flipplay.test',
+            'password' => 'password123',
+        ])->assertStatus(201);
+
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
+
+        $otherUserToken = $this->postJson('/api/auth/login', [
+            'email' => 'other-reviewer@flipplay.test',
+            'password' => 'password123',
+        ])->json('token');
+
+        $this->withHeader('Authorization', 'Bearer '.$otherUserToken)
+            ->patchJson('/api/reviews/'.$reviewId, [
+                'comment' => 'Mencoba mengubah ulasan milik pengguna lain.',
+            ])
+            ->assertStatus(403);
+
+        $this->withHeader('Authorization', 'Bearer '.$otherUserToken)
+            ->deleteJson('/api/reviews/'.$reviewId)
+            ->assertStatus(403);
+
+        // Submitting review without optional rating defaults rating to 5
+        $this->withHeader('Authorization', 'Bearer '.$otherUserToken)
+            ->postJson('/api/contents/'.$content->id.'/reviews', [
+                'comment' => 'Ulasan tanpa field rating tetap diterima dengan default 5.',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.rating', 5);
+
+        $otherReviewId = Review::where('content_id', $content->id)
+            ->where('user_id', User::where('email', 'other-reviewer@flipplay.test')->firstOrFail()->id)
+            ->firstOrFail()->id;
+
+        $this->withHeader('Authorization', 'Bearer '.$otherUserToken)
+            ->deleteJson('/api/reviews/'.$otherReviewId)
+            ->assertStatus(200);
+
+        auth('api')->unsetToken();
+        auth()->forgetGuards();
 
         // User cannot reply via creator studio endpoint
         $this->withHeader('Authorization', 'Bearer '.$userToken)

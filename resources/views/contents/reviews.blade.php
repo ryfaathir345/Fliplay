@@ -76,7 +76,8 @@
                 </div>
                 <div class="field">
                     <label for="page-review-comment">Ulasan</label>
-                    <textarea id="page-review-comment" name="comment" rows="3" minlength="3" maxlength="1000" required placeholder="Bagikan pendapat Anda mengenai cerita, visual, atau alur judul ini…"></textarea>
+                    <textarea id="page-review-comment" name="comment" rows="3" minlength="10" maxlength="500" required aria-describedby="page-review-hint" placeholder="Bagikan pendapat Anda mengenai cerita, visual, atau alur judul ini (minimal 10 karakter)…"></textarea>
+                    <span id="page-review-hint" class="field-hint">0 / 500 karakter · minimal 10 karakter</span>
                 </div>
                 <div class="form-actions">
                     <button type="submit" class="btn-primary" id="page-review-submit">Kirim ulasan</button>

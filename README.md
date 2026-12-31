@@ -95,7 +95,8 @@ Fitur tambahan dan penyempurnaan pasca Pra-UAP yang sudah diimplementasikan dan 
 - Endpoint terproteksi tanpa token JWT valid ditolak `401 Unauthorized`.
 - Pengelolaan koleksi (`/api/collections`) dan pengiriman/edit/hapus ulasan hanya diperbolehkan untuk role `user`; akun `creator` ditolak `403 Forbidden`.
 - Konten yang belum dipublikasikan (`is_published = false`) tidak dapat dikoleksi (`422`) maupun diulas (`404`).
-- Setiap `user` hanya dapat memiliki 1 ulasan per konten (duplikat ditolak `409 Conflict`) dan hanya dapat mengubah/menghapus ulasannya sendiri (`403` untuk milik user lain).
+- Isi ulasan wajib divalidasi di backend dengan panjang **minimal 10 karakter dan maksimal 500 karakter**, serta menolak ulasan kosong atau yang hanya berisi spasi (`422 Unprocessable Content`).
+- Setiap `user` hanya dapat memiliki 1 ulasan per konten (duplikat ditolak `409 Conflict`) dan hanya pemilik ulasan yang dapat mengubah/menghapusnya (`403` untuk milik user lain).
 - Panel **Ulasan Masuk** dan balasan ulasan (`/api/creator-studio/reviews*`) hanya dapat diakses oleh role `creator` dan dibatasi khusus untuk konten milik kreator yang bersangkutan (`403` untuk user biasa maupun kreator lain).
 
 ### Endpoint & Request Postman yang diuji
@@ -105,4 +106,4 @@ Fitur tambahan dan penyempurnaan pasca Pra-UAP yang sudah diimplementasikan dan 
 - `GET /api/creator-studio/reviews`, `PATCH /api/creator-studio/reviews/{review}/reply` (`auth:api` + `role:creator`)
 
 ### Status Pengujian
-- Seluruh suite otomatis `php artisan test` lulus (**11 tes, 136 assertions**) dan alur antarmuka (desktop & mobile) sudah diverifikasi. Tidak ada bagian yang terkendala.
+- Seluruh suite otomatis `php artisan test` lulus (**11 tes, 157 assertions**) dan alur antarmuka (desktop & mobile) sudah diverifikasi. Tidak ada bagian yang terkendala.

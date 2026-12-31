@@ -59,6 +59,7 @@ const detailReviewStarButtons = [...detailReviewStars.querySelectorAll('.star-bt
 const detailReviewRatingCaption = document.querySelector('#detail-review-rating-caption');
 const detailReviewRating = document.querySelector('#detail-review-rating');
 const detailReviewComment = document.querySelector('#detail-review-comment');
+const detailReviewHint = document.querySelector('#detail-review-hint');
 const detailReviewSubmit = document.querySelector('#detail-review-submit');
 const detailReviewCancel = document.querySelector('#detail-review-cancel');
 const detailReviewFeedback = document.querySelector('#detail-review-feedback');
@@ -279,10 +280,19 @@ function findCurrentUserReview() {
         ?? (activeReviewMeta.own_review?.user?.id === currentUser.id ? activeReviewMeta.own_review : null);
 }
 
+function updateDetailReviewCounter() {
+    if (!detailReviewHint) {
+        return;
+    }
+    const length = detailReviewComment.value.trim().length;
+    detailReviewHint.textContent = `${length} / 500 karakter · minimal 10 karakter`;
+}
+
 function openReviewEditor(review) {
     isEditingReview = true;
     setSelectedReviewRating(review.rating);
     detailReviewComment.value = review.comment;
+    updateDetailReviewCounter();
     renderDetailReviews({ preserveFeedback: false });
     detailReviewComment.focus();
 }
@@ -304,10 +314,11 @@ async function deleteOwnReview(review) {
         isEditingReview = false;
         setSelectedReviewRating(5);
         detailReviewComment.value = '';
+        updateDetailReviewCounter();
         await loadDetailReviews(activeDetailItem.id, { preserveFeedback: true });
         feedback(detailReviewFeedback, 'Ulasan Anda telah dihapus. Anda dapat menulis ulasan baru kapan saja.', 'success');
     } catch (error) {
-        feedback(detailReviewFeedback, error.message, 'error');
+        feedback(detailReviewFeedback, error.fields?.comment?.[0] ?? error.message, 'error');
     } finally {
         detailReviewBusy = false;
         setReviewControlsDisabled(false);
@@ -431,6 +442,7 @@ async function loadDetailReviews(contentId, { preserveFeedback = false } = {}) {
         hoveredReviewRating = 0;
         setSelectedReviewRating(5);
         detailReviewComment.value = '';
+        updateDetailReviewCounter();
         detailReviewsList.replaceChildren();
         detailReviewsEmpty.hidden = true;
         detailReviewsFooter.hidden = true;
@@ -840,6 +852,8 @@ detailReviewCancel.addEventListener('click', () => {
     renderDetailReviews({ preserveFeedback: false });
 });
 
+detailReviewComment.addEventListener('input', updateDetailReviewCounter);
+
 detailReviewForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (detailReviewBusy || !activeDetailItem || currentUser?.role !== 'user') {
@@ -848,8 +862,13 @@ detailReviewForm.addEventListener('submit', async (event) => {
 
     const comment = detailReviewComment.value.trim();
     const rating = selectedReviewRating;
-    if (comment.length < 3) {
-        feedback(detailReviewFeedback, 'Ulasan minimal 3 karakter.', 'error');
+    if (comment.length < 10) {
+        feedback(detailReviewFeedback, 'Isi ulasan minimal 10 karakter dan tidak boleh hanya berisi spasi.', 'error');
+        detailReviewComment.focus();
+        return;
+    }
+    if (comment.length > 500) {
+        feedback(detailReviewFeedback, 'Isi ulasan maksimal 500 karakter.', 'error');
         detailReviewComment.focus();
         return;
     }
@@ -881,7 +900,7 @@ detailReviewForm.addEventListener('submit', async (event) => {
             'success',
         );
     } catch (error) {
-        feedback(detailReviewFeedback, error.message, 'error');
+        feedback(detailReviewFeedback, error.fields?.comment?.[0] ?? error.message, 'error');
     } finally {
         detailReviewBusy = false;
         setReviewControlsDisabled(false);

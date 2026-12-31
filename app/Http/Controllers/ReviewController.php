@@ -91,8 +91,8 @@ class ReviewController extends Controller
         $review = Review::create([
             'user_id' => auth('api')->id(),
             'content_id' => $content->id,
-            'rating' => $data['rating'],
-            'comment' => trim($data['comment']),
+            'rating' => $data['rating'] ?? 5,
+            'comment' => $data['comment'],
         ]);
 
         $review->load(['user', 'content']);

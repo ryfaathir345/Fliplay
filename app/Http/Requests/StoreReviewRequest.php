@@ -11,14 +11,35 @@ class StoreReviewRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->comment)) {
+            $this->merge([
+                'comment' => trim($this->comment),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
-            'rating' => ['required', 'integer', 'between:1,5'],
-            'comment' => ['required', 'string', 'min:3', 'max:1000'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
+            'comment' => ['required', 'string', 'min:10', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'comment.required' => 'Isi ulasan wajib diisi dan tidak boleh hanya berisi spasi.',
+            'comment.min' => 'Isi ulasan minimal 10 karakter.',
+            'comment.max' => 'Isi ulasan maksimal 500 karakter.',
         ];
     }
 }
