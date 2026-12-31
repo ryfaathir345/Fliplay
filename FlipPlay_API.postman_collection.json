@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "FlipPlay API - Demo Pra-UAP",
-    "description": "Jalankan folder secara berurutan pada database demo yang sudah diisi seed. Login menyimpan token dan request tambah menyimpan ID untuk tahap berikutnya. Untuk menguji cover, aktifkan field thumbnail dan pilih file gambar lokal pada request buat dan edit.",
+    "name": "FlipPlay API - UAP Complete Flow",
+    "description": "Dokumentasi dan koleksi pengujian REST API FlipPlay (Auth JWT, Katalog Publik, Koleksi Khusus User, Ulasan & Balasan Kreator, Creator Studio CRUD + Upload, serta Negative Tests RBAC).\n\nCara pakai:\n1. Pastikan server berjalan (`php artisan serve`) dan database sudah diisi seed (`php artisan migrate --seed` atau impor `database/flipplay.sql`).\n2. Cek variabel `base_url` (default: `http://127.0.0.1:8000`).\n3. Jalankan folder secara berurutan dari Folder 1 sampai Folder 7 (Collection Runner). Token (`creator_token`, `user_token`) dan ID (`collection_id`, `review_id`, `created_content_id`) tersimpan otomatis dan dibersihkan kembali di akhir tiap alur.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -24,15 +24,21 @@
     {
       "key": "collection_id",
       "value": ""
+    },
+    {
+      "key": "review_id",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "1. AUTH",
+      "name": "1. AUTH (JWT)",
+      "description": "Registrasi akun user baru, login akun creator & user demo, serta verifikasi profil via `/api/auth/me`.",
       "item": [
         {
           "name": "Register pengguna baru",
           "request": {
+            "description": "Mendaftarkan akun baru. Role otomatis bernilai `user` dari default database.",
             "method": "POST",
             "header": [
               {
@@ -85,6 +91,7 @@
             }
           ],
           "request": {
+            "description": "Login dengan akun creator dari seeder dan otomatis menyimpan JWT ke variabel `creator_token`.",
             "method": "POST",
             "header": [
               {
@@ -125,6 +132,7 @@
             }
           ],
           "request": {
+            "description": "Login dengan akun user biasa dan otomatis menyimpan JWT ke variabel `user_token`.",
             "method": "POST",
             "header": [
               {
@@ -147,6 +155,7 @@
         {
           "name": "Get Profile (Me - User Token)",
           "request": {
+            "description": "Memverifikasi token JWT aktif dan mengambil data akun yang sedang login.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -182,10 +191,12 @@
     },
     {
       "name": "2. PUBLIC CATALOG",
+      "description": "Endpoint publik yang dapat diakses tanpa login (kategori, daftar konten, filter, detail konten, dan ulasan publik).",
       "item": [
         {
           "name": "Get All Categories (Komik, Manga, Manhwa, Anime, Film)",
           "request": {
+            "description": "Mengambil daftar seluruh kategori katalog.",
             "method": "GET",
             "header": [
               {
@@ -210,6 +221,7 @@
         {
           "name": "Get Category Detail",
           "request": {
+            "description": "Mengambil detail satu kategori beserta jumlah konten.",
             "method": "GET",
             "header": [
               {
@@ -234,6 +246,7 @@
         {
           "name": "Get All Contents (Public)",
           "request": {
+            "description": "Mengambil seluruh konten yang sudah dipublikasikan (`is_published = true`).",
             "method": "GET",
             "header": [
               {
@@ -258,6 +271,7 @@
         {
           "name": "Filter Contents by Category (Manhwa)",
           "request": {
+            "description": "Memfilter katalog publik berdasarkan slug kategori.",
             "method": "GET",
             "header": [
               {
@@ -282,6 +296,7 @@
         {
           "name": "Get Content Detail (Public)",
           "request": {
+            "description": "Mengambil detail satu konten publik.",
             "method": "GET",
             "header": [
               {
@@ -302,15 +317,43 @@
               }
             }
           ]
+        },
+        {
+          "name": "List Content Reviews Preview (Public ?limit=3)",
+          "request": {
+            "description": "Mengambil maksimal 3 ulasan terbaru untuk preview modal detail lengkap dengan `meta.total_reviews`, `meta.average_rating`, dan `meta.has_more`.",
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/contents/1/reviews?limit=3"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Meta ulasan tersedia', () => pm.expect(pm.response.json().meta).to.have.property('total_reviews'));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
       "name": "3. USER COLLECTIONS (Protected auth:api + role:user)",
+      "description": "Pengelolaan koleksi pribadi khusus akun login dengan role `user`. Akun `creator` ditolak dengan HTTP `403 Forbidden`.",
       "item": [
         {
           "name": "List My Collections",
           "request": {
+            "description": "Mengambil daftar koleksi pribadi milik user yang sedang login.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -343,7 +386,7 @@
           ]
         },
         {
-          "name": "Add Content to Collection",
+          "name": "Add Content to Collection (Auto Save collection_id)",
           "event": [
             {
               "listen": "test",
@@ -360,6 +403,7 @@
             }
           ],
           "request": {
+            "description": "Menambahkan konten publik ke koleksi pribadi user. Hanya menerima konten `is_published = true` dan menolak duplikat (`409`).",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -392,6 +436,7 @@
         {
           "name": "Update My Collection Item",
           "request": {
+            "description": "Memperbarui status dan progres item koleksi milik user sendiri.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -411,7 +456,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"completed\",\n  \"progress\": 10\n}",
+              "raw": "{\n  \"status\": \"completed\",\n  \"progress\": 23\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -426,15 +471,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status berubah ke completed', () => pm.expect(pm.response.json().data.status).to.eql('completed'));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Delete My Collection Item",
+          "name": "Delete My Collection Item (Cleanup)",
           "request": {
+            "description": "Menghapus item dari koleksi pribadi user.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -465,33 +512,15 @@
               }
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "name": "4. USER REVIEWS & CREATOR REPLIES (End-to-End Flow)",
+      "description": "Alur lengkap fitur ulasan: User mengirim & mengedit ulasan (role:user) -> Creator melihat ulasan masuk & mengirim balasan (role:creator) -> Publik melihat ulasan + balasan -> User menghapus ulasan uji.",
+      "item": [
         {
-          "name": "List Content Reviews (Public)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/contents/1/reviews"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Add Content Review (User Only)",
+          "name": "Add Content Review (User Only - Auto Save review_id)",
           "event": [
             {
               "listen": "test",
@@ -508,6 +537,7 @@
             }
           ],
           "request": {
+            "description": "User mengirim ulasan dengan rating 1–5 dan komentar pada konten ID 1.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -536,15 +566,206 @@
             },
             "url": "{{base_url}}/api/contents/1/reviews"
           }
+        },
+        {
+          "name": "Update My Review (User Only)",
+          "request": {
+            "description": "User memperbarui rating atau isi komentar pada ulasannya sendiri.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Cerita menarik, panel aksinya sangat rapi.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/reviews/{{review_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Rating diperbarui ke 4', () => pm.expect(pm.response.json().data.rating).to.eql(4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Incoming Reviews (Creator Only)",
+          "request": {
+            "description": "Creator melihat ulasan masuk khusus untuk konten miliknya di Creator Studio (mendukung filter `?status=unreplied|replied` dan `?content_id=`).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{creator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/creator-studio/reviews?status=unreplied"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Minimal 1 ulasan masuk belum dibalas', () => pm.expect(pm.response.json().data.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reply to User Review (Creator Only)",
+          "request": {
+            "description": "Creator membalas ulasan pengguna pada konten miliknya sendiri. Pemilik konten lain atau user biasa ditolak `403`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{creator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"creator_reply\": \"Terima kasih banyak atas ulasan dan apresiasinya!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/creator-studio/reviews/{{review_id}}/reply"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Balasan kreator tersimpan', () => pm.expect(pm.response.json().data.creator_reply).to.eql('Terima kasih banyak atas ulasan dan apresiasinya!'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Public Reviews Include Creator Reply",
+          "request": {
+            "description": "Memverifikasi bahwa ulasan beserta balasan kreator langsung muncul di endpoint publik (dipakai di modal detail & halaman `/contents/{slug}/reviews`).",
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const reviewId = Number(pm.collectionVariables.get('review_id'));",
+                  "const found = pm.response.json().data.find((item) => item.id === reviewId);",
+                  "pm.test('Balasan kreator tampil di publik', () => pm.expect(found?.creator_reply).to.eql('Terima kasih banyak atas ulasan dan apresiasinya!'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete My Review (User Cleanup)",
+          "request": {
+            "description": "User menghapus ulasannya sendiri agar database demo kembali bersih.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/reviews/{{review_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "4. CREATOR STUDIO (Protected auth:api + role:creator)",
+      "name": "5. CREATOR STUDIO CONTENTS (Protected auth:api + role:creator)",
+      "description": "CRUD konten dan unggah cover thumbnail khusus akun `creator`.",
       "item": [
         {
           "name": "List Studio Contents (Creator Only)",
           "request": {
+            "description": "Mengambil daftar konten yang dibuat oleh creator yang sedang login.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -596,6 +817,7 @@
             }
           ],
           "request": {
+            "description": "Membuat konten baru di Creator Studio. Aktifkan field `thumbnail` dan pilih gambar JPG/PNG/WebP untuk menguji upload cover.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -675,6 +897,7 @@
         {
           "name": "Get Created Studio Content",
           "request": {
+            "description": "Mengambil detail konten studio berdasarkan `created_content_id`.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -709,6 +932,7 @@
         {
           "name": "Update Content + Thumbnail (POST with _method=PATCH)",
           "request": {
+            "description": "Memperbarui konten beserta thumbnail opsional menggunakan method spoofing `_method=PATCH`.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -767,8 +991,9 @@
           ]
         },
         {
-          "name": "Delete Content (Creator Only)",
+          "name": "Delete Content (Creator Only - Cleanup)",
           "request": {
+            "description": "Menghapus konten demo beserta file thumbnail-nya.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -799,88 +1024,12 @@
               }
             }
           ]
-        },
-        {
-          "name": "List Incoming Reviews (Creator Only)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{creator_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "GET",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{base_url}}/api/creator-studio/reviews"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Reply to User Review (Creator Only)",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{creator_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"creator_reply\": \"Terima kasih atas ulasannya!\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": "{{base_url}}/api/creator-studio/reviews/{{review_id}}/reply"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ]
         }
       ]
     },
     {
-      "name": "5. NEGATIVE TESTS (Error Scenarios)",
+      "name": "6. NEGATIVE TESTS (RBAC & Validation Error Scenarios)",
+      "description": "Skenario uji penolakan akses (`401`, `403`, `422`) untuk memastikan keamanan JWT, pemisahan role `user` vs `creator`, dan validasi input.",
       "item": [
         {
           "name": "FAIL - Access /api/auth/me Without Token (Expect 401)",
@@ -893,6 +1042,72 @@
               }
             ],
             "url": "{{base_url}}/api/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Guest Adding to Collection Without Token (Expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/collections"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Guest Submitting Review Without Token (Expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Guest tidak boleh mengulas.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
           },
           "event": [
             {
@@ -974,7 +1189,7 @@
           ]
         },
         {
-          "name": "FAIL - User Role Accessing Creator Studio (Expect 403 Forbidden)",
+          "name": "FAIL - User Role Accessing Creator Studio Contents (Expect 403)",
           "request": {
             "auth": {
               "type": "bearer",
@@ -1017,7 +1232,41 @@
           ]
         },
         {
-          "name": "FAIL - Creator Role Adding to Collection (Expect 403 Forbidden)",
+          "name": "FAIL - User Role Viewing Creator Studio Reviews (Expect 403)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/creator-studio/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FAIL - Creator Role Adding to Collection (Expect 403)",
           "request": {
             "auth": {
               "type": "bearer",
@@ -1060,7 +1309,50 @@
           ]
         },
         {
-          "name": "Creator mengirim form kosong (422)",
+          "name": "FAIL - Creator Role Submitting User Review (Expect 403)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{creator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Creator tidak boleh menulis ulasan pengguna.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{base_url}}/api/contents/1/reviews"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Creator mengirim form kosong (Expect 422)",
           "request": {
             "method": "POST",
             "header": [
@@ -1106,7 +1398,8 @@
       ]
     },
     {
-      "name": "6. LOGOUT",
+      "name": "7. LOGOUT",
+      "description": "Mengakhiri sesi user dan memastikan token lama tidak lagi diterima server (`401`).",
       "item": [
         {
           "name": "Logout (Invalidate Token)",
