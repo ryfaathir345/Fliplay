@@ -2,28 +2,21 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject;
 
-class User extends Authenticatable implements \PHPOpenSourceSaver\JWTAuth\Contracts\JWTSubject
+class User extends Authenticatable implements JWTSubject
 {
-    public function getJWTIdentifier(): mixed { return $this->getKey(); }
-    public function getJWTCustomClaims(): array { return []; }
-
-    public function favorites(): BelongsToMany
-    {
-        return $this->belongsToMany(Media::class, 'favorites')->withTimestamps();
-    }
-
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * Kolom 'role' sengaja tidak dimasukkan ke $fillable agar pengguna tidak bisa
+     * memanipulasi role saat registrasi (RBAC sesuai Modul 5).
      *
      * @var list<string>
      */
@@ -34,8 +27,6 @@ class User extends Authenticatable implements \PHPOpenSourceSaver\JWTAuth\Contra
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
      * @var list<string>
      */
     protected $hidden = [
@@ -44,8 +35,6 @@ class User extends Authenticatable implements \PHPOpenSourceSaver\JWTAuth\Contra
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -54,5 +43,33 @@ class User extends Authenticatable implements \PHPOpenSourceSaver\JWTAuth\Contra
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function getJWTIdentifier(): mixed
+    {
+        return $this->getKey();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getJWTCustomClaims(): array
+    {
+        return [];
+    }
+
+    public function contents(): HasMany
+    {
+        return $this->hasMany(Content::class);
+    }
+
+    public function collections(): HasMany
+    {
+        return $this->hasMany(Collection::class);
+    }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
     }
 }

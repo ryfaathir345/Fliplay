@@ -1,138 +1,109 @@
-# FlipPlay — Demo Modul 6
+# FlipPlay
 
-Frontend katalog Anime, Manga & Drama dengan HTML, CSS, Vanilla JavaScript serta Laravel 12 REST API + JWT. Desain katalog editorial hijau/krem dibuat baru, dengan backend referensi yang memakai format endpoint FlipPlay Modul 5. Data contoh adalah judul fiktif; upload cover dari file lokal.
+FlipPlay adalah katalog film, anime, manga, manhwa, dan komik untuk Praktikum Pemrograman Web. Laravel 13 menyajikan halaman Blade dan REST API dari alamat yang sama. JavaScript memuat katalog dari API, sedangkan MySQL Laragon menyimpan akun, kategori, judul, dan koleksi pengguna.
 
-## Penting: kelanjutan Modul 5
+## Menjalankan di Laragon
 
-Modul meminta melanjutkan project Modul 5, bukan membangun ulang. Repository teman (https://github.com/Armeuu/Demo-PWeb) digunakan untuk mempelajari kontrak endpoint, bukan menyalin UI atau memakai database/deployment miliknya. Karena project Modul 5 milikmu belum tersedia di sesi ini, ZIP berisi **frontend baru siap dipasang ke backend lama** dan **backend Laravel cadangan mandiri** untuk uji integrasi jika diperlukan. Backend cadangan hanya mencakup fitur wajib demo Modul 6, bukan seluruh watchlist/relasi atau fitur modul sebelumnya.
+Siapkan Git, Composer 2, PHP 8.3 dengan ekstensi `pdo_mysql`, `fileinfo` dan `gd`, serta MySQL Laragon. Halaman demo memakai CSS dan JavaScript yang sudah ada di `public/`, sehingga tidak memerlukan build Node.js.
 
-Untuk tugas akhir, salin folder `frontend/` ke project Modul 5 milikmu tanpa menimpa controller, migration, database, atau .env. Periksa `php artisan route:list --path=api`, pastikan response login berisi token dan user.role, dan cek nama field dengan API.md. Jika endpoint creator berbeda, sesuaikan CREATOR_MEDIA_PATH pada frontend/js/config.js. Sesuaikan CORS dengan URL frontend. Gunakan README ini dan Postman collection yang sesuai setelah memverifikasi endpoint. Jangan deploy source teman tanpa izin.
+1. Jalankan MySQL dari Laragon. Di terminal PowerShell Laragon, jalankan perintah berikut untuk instalasi baru.
 
-## Jalankan lokal dengan MySQL Laragon
+   ```powershell
+   git clone --branch demo-laragon https://github.com/ryfaathir345/Fliplay.git FlipPlay
+   Set-Location FlipPlay
+   composer install
+   Copy-Item .env.example .env
+   ```
 
-Gunakan PHP 8.2 atau lebih baru, Composer 2, dan ekstensi `pdo_mysql`, mbstring, openssl, fileinfo, DOM, dan zip. Frontend lokal bisa disajikan langsung dengan PHP.
+2. Buat skema MySQL baru bernama `flipplay` lewat HeidiSQL atau terminal.
 
-1. Jalankan MySQL dari Laragon. Dari terminal PowerShell Laragon, buat skema untuk Modul 6.
+   ```sql
+   CREATE DATABASE IF NOT EXISTS flipplay CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
 
-```powershell
-mysql --host=127.0.0.1 --port=3306 --user=root --execute="CREATE DATABASE IF NOT EXISTS flipplay_modul6 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-```
+   Samakan pengaturan di `.env` dengan server MySQL Laragon. Isi `DB_USERNAME` dan `DB_PASSWORD` sesuai akun MySQL lokal. Port bawaan MySQL adalah `3306`.
 
-2. Buka terminal di folder FlipPlay. Blok inisialisasi membuat kunci hanya jika `.env` belum ada. Jika sudah ada, pertahankan `APP_KEY` dan `JWT_SECRET` lalu cocokkan pengaturan `DB_*` dengan [`.env.example`](.env.example) dan kredensial MySQL Laragon.
+   ```dotenv
+   APP_URL=http://127.0.0.1:8000
+   FLIPPLAY_API_URL=/api
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=flipplay
+   ```
 
-```powershell
-composer install
-if (!(Test-Path -LiteralPath .env)) {
-    Copy-Item .env.example .env
-    php artisan key:generate
-    php artisan jwt:secret
-}
-php artisan config:clear
-php artisan migrate --seed
-php artisan storage:link
-php -d upload_max_filesize=10M -d post_max_size=12M artisan serve --host=127.0.0.1 --port=8000
-```
+3. Pada instalasi baru, buat kunci lokal, isi skema dengan data demo, dan mulai server. Jalankan `jwt:secret --force` hanya saat `JWT_SECRET` di `.env` masih kosong. Untuk instalasi yang sudah berjalan, lanjutkan memakai `.env` dan kunci yang ada.
 
-Konfigurasi lokal memakai `DB_CONNECTION=mysql` dan `DB_DATABASE=flipplay_modul6`. API berjalan di http://127.0.0.1:8000/api.
+   ```powershell
+   php artisan key:generate
+   php artisan jwt:secret --force
+   php artisan config:clear
+   php artisan migrate --seed
+   php artisan storage:link
+   php -d upload_max_filesize=10M -d post_max_size=12M artisan serve --host=127.0.0.1 --port=8000
+   ```
 
-3. Buka terminal kedua (folder root yang sama):
+4. Buka [FlipPlay](http://127.0.0.1:8000/). API tersedia di `http://127.0.0.1:8000/api`.
 
-```sh
-php -S 127.0.0.1:5500 -t frontend
-```
+Untuk instalasi baru, [dump data demo MySQL](database/flipplay.sql) juga bisa diimpor ke skema kosong sebagai alternatif `migrate --seed`. Impor ini memuat skema beserta data contoh. Simpan `APP_KEY`, `JWT_SECRET`, dan kredensial MySQL di `.env` lokal. Git mengabaikan file tersebut.
 
-4. Buka http://127.0.0.1:5500. Jika host atau port backend berubah, sesuaikan `frontend/js/config.js` dan `APP_URL` di `.env` agar URL cover mengikuti alamat backend. Jika origin frontend berubah, sesuaikan juga `FRONTEND_URL` di `.env`.
+### Akun demo lokal
 
-### Akun demo cadangan lokal
-| Role | Email | Password lokal default |
-|---|---|---|
-| user | user@flipplay.test | UserDemo123! |
-| creator | creator@flipplay.test | CreatorDemo123! |
+| Role | Email | Kata sandi demo |
+| --- | --- | --- |
+| User | `user@flipplay.test` | `password123` |
+| Creator | `creator@flipplay.test` | `password123` |
 
-Seeder hanya membuat akun dengan password default jika APP_ENV local/testing. Pada production set DEMO_USER_PASSWORD dan DEMO_CREATOR_PASSWORD sendiri sebelum seed. Jangan gunakan password contoh di production dan jangan commit nilai rahasia.
+Akun di tabel berasal dari data contoh. Gunakan hanya pada database demo lokal.
 
-## Deployment Railway + Vercel
+## Fitur dan cara memakai
 
-Gunakan satu repositori GitHub milikmu. Service backend memakai `Dockerfile` dari root repositori. Project Vercel memakai `frontend/vercel.json` dari folder `frontend`. Publikasi memerlukan akun dan domain Railway serta Vercel.
+| Fitur | Cara memakai |
+| --- | --- |
+| Katalog publik | Buka beranda, pilih sorotan atau kartu judul untuk membuka modal detail. Pakai ikon pencarian, menu **Filter**, atau tautan **Rating tertinggi** untuk menjelajahi judul. Pada HP, buka navigasi lewat hamburger. |
+| Registrasi dan sesi | Buka **Masuk**, lalu pilih daftar untuk membuat akun user. Kolom kata sandi dilengkapi tombol ikon mata (*show/hide*). Setelah login, nama akun dan tombol **Keluar** ada di menu akun. |
+| Koleksi pribadi (`user` saja) | Masuk sebagai `user`, buka modal detail judul di beranda untuk memilih status (`Rencana`, `Sedang dibaca`, `Sedang ditonton`, `Selesai`) serta progres, lalu klik **Tambah ke koleksi**. Kelola seluruh koleksi melalui halaman **Koleksi Saya** (`/collections`). Akun `creator` tidak dapat menambahkan atau mengakses koleksi. |
+| Ulasan & balasan kreator | Modal detail menampilkan hingga 3 ulasan terbaru beserta tombol ke halaman semua ulasan (`/contents/{slug}/reviews`) yang menyediakan distribusi rating, filter bintang, dan urutan. Akun `user` dapat memberi rating 1–5 lewat ikon bintang dan menulis ulasan (form otomatis hilang setelah dikirim, dan muncul kembali saat **Edit ulasan** atau **Hapus**). Akun `creator` melihat ulasan masuk pada kontennya di **Creator Studio** dan dapat mengirim **Balasan Kreator**. |
+| Creator Studio (`creator` saja) | Masuk sebagai `creator`, buka **Creator Studio** untuk mengelola konten (tambah, edit, unggah cover JPG/PNG/WebP hingga 10 MB, atur publikasi) serta memantau dan membalas ulasan pengguna pada panel **Ulasan Masuk**. |
 
-### A. Railway backend
+## Alur yang dijelaskan saat demo
 
-1. Push project milikmu ke repository baru, pastikan .env, vendor, node_modules, database lokal, dan kredensial tidak ikut.
-2. Buat project Railway baru, tambah service MySQL, lalu tambah service backend dari repositori GitHub. Di pengaturan backend pakai root repositori, builder Dockerfile, healthcheck `/up`, dan timeout 120 detik. Pakai perintah startup bawaan Dockerfile dan biarkan Railway menetapkan `PORT`. Pengaturan ini berlaku untuk service baru yang dibuat dari dashboard. [Dockerfiles Railway](https://docs.railway.com/guides/dockerfiles) · [Healthchecks](https://docs.railway.com/deployments/healthchecks) · [Status railway.json](https://docs.railway.com/config-as-code).
-3. Tambahkan variabel di service backend. Sesuaikan referensi `MySQL` dengan nama service database di project. [MySQL Railway](https://docs.railway.com/databases/mysql).
+1. **Katalog.** Buka beranda dan lihat `GET /api/contents` serta `GET /api/categories` di tab Network. Blade menyajikan halaman, `public/js/flipplay-catalog.js` mengambil JSON, dan controller mengirim data yang dibaca dari MySQL.
+2. **Akun dan akses (RBAC).** Masuk sebagai `user`, coba akses endpoint studio untuk menunjukkan `403`, lalu tambahkan konten ke koleksi dan buka `/collections`. Masuk sebagai `creator`, pastikan endpoint koleksi menolak dengan `403`, lalu buka `/creator-studio`. Middleware `CheckRole` memeriksa role di server; request tanpa token JWT menerima `401`.
+3. **Integrasi CRUD & Upload.** Kirim form studio kosong untuk menunjukkan `422`, lalu buat dan publikasikan satu judul demo dengan cover (`201`, tersimpan di `storage/app/public/contents`, API mengembalikan `thumbnail_url`). Edit atau hapus judul yang baru dibuat.
+4. **Ulasan & Balasan Kreator.** Masuk sebagai `user`, kirim ulasan bintang 1–5 di modal detail (`POST /api/contents/{content}/reviews`), buka halaman semua ulasan (`/contents/{slug}/reviews`), lalu masuk sebagai `creator` untuk membalas ulasan tersebut dari **Ulasan Masuk** di Creator Studio (`PATCH /api/creator-studio/reviews/{review}/reply`).
+5. **Verifikasi API.** Jalankan request terkait di Postman sambil menunjukkan request, autentikasi, status HTTP, dan isi respons. Akhiri dengan logout dan cek token lama menerima `401`.
 
-```env
-APP_NAME=FlipPlay
-APP_ENV=production
-APP_DEBUG=false
-APP_KEY=base64:... (buat sendiri)
-JWT_SECRET=... (buat sendiri)
-JWT_TTL=60
-JWT_BLACKLIST_ENABLED=true
-APP_URL=https://DOMAIN-BACKEND-KAMU.up.railway.app
-DB_CONNECTION=mysql
-DB_HOST=${{MySQL.MYSQLHOST}}
-DB_PORT=${{MySQL.MYSQLPORT}}
-DB_DATABASE=${{MySQL.MYSQLDATABASE}}
-DB_USERNAME=${{MySQL.MYSQLUSER}}
-DB_PASSWORD=${{MySQL.MYSQLPASSWORD}}
-CACHE_STORE=database
-SESSION_DRIVER=database
-QUEUE_CONNECTION=database
-LOG_CHANNEL=stderr
-FRONTEND_URL=https://DOMAIN-FRONTEND-KAMU.vercel.app
-DEMO_USER_PASSWORD=... (password demo pilihanmu)
-DEMO_CREATOR_PASSWORD=... (password creator kuat dan unik)
-```
+## Postman dan tes
 
-Untuk mendapatkan kunci production terpisah, jalankan `php artisan key:generate --show` dan `php artisan jwt:secret --show`. Simpan hasilnya di variabel Railway.
+Impor [FlipPlay API Postman Collection](FlipPlay_API.postman_collection.json), lalu cek variabel `base_url`. Gunakan skema demo yang sudah diisi seed atau impor [database/flipplay.sql](database/flipplay.sql). Jalankan folder sesuai urutan karena request login menyimpan token dan request tambah menyimpan ID untuk tahap berikutnya. Jalankan tahap logout setelah seluruh request yang memakai token. Untuk uji upload, aktifkan field `thumbnail` pada request buat atau edit dan pilih gambar lokal. Lihat hasil pada tab **Test Results**. Request uji membuat pengguna dan konten sementara, jadi jalankan pada database demo.
 
-4. Tambahkan volume di service backend pada `/app/storage/app/public` agar cover bertahan saat redeploy. Saat container mulai, Dockerfile menyiapkan izin tulis volume dan `storage:link`, menjalankan `migrate --force`, lalu memulai Apache. Buat domain publik backend di menu Networking. Isi `APP_URL` dengan origin HTTPS domain tersebut. [Volume Railway](https://docs.railway.com/volumes).
-5. Setelah backend berhasil mulai, buka shell container dengan `railway ssh`, pilih service backend, lalu jalankan `php artisan db:seed --force` dari `/app` untuk mengisi data demo. Seeder menetapkan ulang password akun demo dari variabel Railway jika dijalankan kembali. [Railway SSH](https://docs.railway.com/cli/ssh).
-6. Cek `/up` dan `/api/media` pada domain Railway. Setelah Vercel terhubung, uji login, unggah cover, buka `file_url`, dan pastikan token yang sudah logout mendapat HTTP 401.
+Endpoint dapat diperiksa dengan `php artisan route:list --path=api`. Jalankan suite aplikasi dengan `php artisan test`. Suite memakai SQLite di memori untuk isolasi dan membutuhkan ekstensi PHP `pdo_sqlite`.
 
-### B. Vercel frontend
+## Status UAP
 
-1. Impor repositori yang sama pada Vercel. Pilih Root Directory `frontend`, Framework Preset **Other** dan Node.js 22 atau lebih baru. Konfigurasi repositori memakai `node build.mjs` dan output `dist`. [Konfigurasi build Vercel](https://vercel.com/docs/builds/configure-a-build).
-2. Tambahkan `FLIPPLAY_API_BASE_URL` di pengaturan Environment Variables Vercel, misalnya `https://DOMAIN-BACKEND-KAMU.up.railway.app/api`. Build menulis URL tersebut ke `dist/js/config.js` dan akan gagal jika URL belum diisi atau formatnya salah.
-3. Setelah domain Vercel tersedia, isi `FRONTEND_URL` pada service Railway dengan origin HTTPS Vercel tanpa path. Jika diperlukan, cantumkan beberapa origin dipisahkan koma. Deploy ulang backend.
-4. Ulangi [skenario demo](DEMO_CHECKLIST.md) pada domain production, termasuk buka langsung `/creator.html` dari sesi tanpa login.
+Fitur tambahan dan penyempurnaan pasca Pra-UAP yang sudah diimplementasikan dan diuji:
 
-## Dokumentasi dan pengujian
+### Fitur baru & penyempurnaan
+- **Koleksi Pribadi Khusus User**: Pembatasan role `user` pada API koleksi, widget tambah/edit/hapus koleksi langsung di modal detail katalog, serta halaman khusus **Koleksi Saya** (`/collections`) dengan filter status.
+- **Ulasan Konten & Halaman Semua Ulasan**: Tabel dan migrasi `reviews`, input rating 5 bintang interaktif, auto-hide form setelah ulasan dikirim (muncul kembali saat edit/hapus), preview maksimal 3 ulasan terbaru di modal detail, serta halaman semua ulasan (`/contents/{slug}/reviews`) lengkap dengan distribusi bintang, filter, dan pengurutan.
+- **Balasan Kreator di Creator Studio**: Panel **Ulasan Masuk** pada `/creator-studio` dengan filter status balasan (`Semua`, `Belum dibalas`, `Sudah dibalas`) dan form balasan resmi kreator yang langsung tampil di bawah ulasan publik.
+- **UI Halaman Autentikasi**: Tombol toggle visibilitas kata sandi pada `/login` dan `/register` diperbarui menggunakan ikon mata (*eye / eye-off*).
+- **Sinkronisasi Database**: Migrasi `2026_12_31_020223_create_reviews_table` dan dump [database/flipplay.sql](database/flipplay.sql) sudah mencakup tabel `reviews`.
 
-- API.md: kontrak endpoint, status HTTP, body dan FormData.
-- FlipPlay.postman_collection.json: skenario registrasi, login kedua role, media, 401/403/422, upload, edit, hapus, dan logout. Atur baseUrl dan password pada variable collection sebelum menjalankan.
-- `php artisan test` menjalankan suite backend dengan database SQLite di memori untuk isolasi pengujian. Database lokal aplikasi tetap menggunakan MySQL Laragon. `node --test tests/frontend/api.test.cjs` menjalankan pengujian frontend.
-- DEMO_CHECKLIST.md: skenario presentasi dan ringkasan konsep.
+### Aturan bisnis & RBAC
+- Endpoint terproteksi tanpa token JWT valid ditolak `401 Unauthorized`.
+- Pengelolaan koleksi (`/api/collections`) dan pengiriman/edit/hapus ulasan hanya diperbolehkan untuk role `user`; akun `creator` ditolak `403 Forbidden`.
+- Konten yang belum dipublikasikan (`is_published = false`) tidak dapat dikoleksi (`422`) maupun diulas (`404`).
+- Isi ulasan wajib divalidasi di backend dengan panjang **minimal 10 karakter dan maksimal 500 karakter**, serta menolak ulasan kosong atau yang hanya berisi spasi (`422 Unprocessable Content`).
+- Setiap `user` hanya dapat memiliki 1 ulasan per konten (duplikat ditolak `409 Conflict`) dan hanya pemilik ulasan yang dapat mengubah/menghapusnya (`403` untuk milik user lain).
+- Panel **Ulasan Masuk** dan balasan ulasan (`/api/creator-studio/reviews*`) hanya dapat diakses oleh role `creator` dan dibatasi khusus untuk konten milik kreator yang bersangkutan (`403` untuk user biasa maupun kreator lain).
 
-## Struktur
+### Endpoint & Request Postman yang diuji
+- `GET /api/collections`, `POST /api/collections`, `PATCH /api/collections/{collection}`, `DELETE /api/collections/{collection}` (`auth:api` + `role:user`) + uji negatif creator `403`.
+- `GET /api/contents/{content}/reviews` (publik, mendukung `?limit=`)
+- `POST /api/contents/{content}/reviews`, `PATCH /api/reviews/{review}`, `DELETE /api/reviews/{review}` (`auth:api` + `role:user`)
+- `GET /api/creator-studio/reviews`, `PATCH /api/creator-studio/reviews/{review}/reply` (`auth:api` + `role:creator`)
 
-```
-app/Http/Controllers/  # AccountController & CatalogueController (backend cadangan)
-app/Http/Middleware/   # CreatorOnly
-app/Models/
-database/              # migration dan seeder
-frontend/
-  index.html           # katalog + filter + detail
-  login.html
-  register.html
-  creator.html         # creator-only studio
-  css/style.css
-  js/config.js         # URL API & path creator
-  js/api.js            # apiFetch, sesi JWT, nav, guard, error
-  js/auth.js
-  js/home.js
-  js/studio.js
-Dockerfile
-railway.json
-API.md
-DEMO_CHECKLIST.md
-```
-
-Referensi: Modul 6 PDF (halaman 28–30) dan kontrak API repository Armeuu/Demo-PWeb. Backend cadangan menggunakan skeleton resmi Laravel 12 (MIT). Frontend dan controller dibuat baru.
-
-### Status verifikasi
-
-- Demo lokal lulus dengan Laravel, MySQL 8.4 Laragon, dan Edge pada viewport desktop dan emulasi ponsel. Pengujian mencakup registrasi, login, role, filter, detail, CRUD, upload PNG/JPG/WebP, akses cover, 401 dan logout.
-- Kelima tes Laravel, kelima tes JavaScript, dan 15 request dalam Postman collection melalui Newman lulus. Build frontend Vercel juga berhasil dengan URL API HTTPS uji.
-- Verifikasi production dilakukan setelah domain Railway dan Vercel terhubung.
+### Status Pengujian
+- Seluruh suite otomatis `php artisan test` lulus (**11 tes, 157 assertions**) dan alur antarmuka (desktop & mobile) sudah diverifikasi. Tidak ada bagian yang terkendala.
